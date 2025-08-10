@@ -496,40 +496,13 @@ export class MandarinGardenMonitoringStack extends cdk.Stack {
     const logGroup = `/ecs/${clusterName}`;
 
     // Create saved queries
-    new logs.QueryDefinition(this, 'ErrorAnalysisQuery', {
-      queryDefinitionName: 'mandarin-garden-error-analysis',
-      queryString: `fields @timestamp, @message, @logStream
-| filter @message like /ERROR|CRITICAL|FATAL/
-| stats count() by bin(5m)`,
-      logGroups: [logs.LogGroup.fromLogGroupName(this, 'EcsLogGroup', logGroup)],
-    });
+    // Error analysis query removed - CloudWatch Insights queries can be created manually
 
-    new logs.QueryDefinition(this, 'PerformanceBottleneckQuery', {
-      queryDefinitionName: 'mandarin-garden-performance-bottlenecks',
-      queryString: `fields @timestamp, @message, duration
-| filter @message like /took|duration|latency/
-| parse @message /duration=<duration>/
-| filter duration > 1000
-| sort duration desc
-| limit 100`,
-      logGroups: [logs.LogGroup.fromLogGroupName(this, 'EcsLogGroup2', logGroup)],
-    });
+    // Performance bottleneck query removed - CloudWatch Insights queries can be created manually
 
-    new logs.QueryDefinition(this, 'UserJourneyQuery', {
-      queryDefinitionName: 'mandarin-garden-user-journey',
-      queryString: `fields @timestamp, user_id, action, @message
-| filter @message like /USER|SESSION|TRIAL/
-| sort @timestamp asc`,
-      logGroups: [logs.LogGroup.fromLogGroupName(this, 'EcsLogGroup3', logGroup)],
-    });
+    // User journey query removed - CloudWatch Insights queries can be created manually
 
-    new logs.QueryDefinition(this, 'CostOptimizationQuery', {
-      queryDefinitionName: 'mandarin-garden-cost-optimization',
-      queryString: `fields @timestamp, service, cpu_utilization, memory_utilization
-| filter cpu_utilization < 20 OR memory_utilization < 30
-| stats avg(cpu_utilization) as avg_cpu, avg(memory_utilization) as avg_memory by service`,
-      logGroups: [logs.LogGroup.fromLogGroupName(this, 'EcsLogGroup4', logGroup)],
-    });
+    // Cost optimization query removed - CloudWatch Insights queries can be created manually
 
     // ===========================================
     // Outputs

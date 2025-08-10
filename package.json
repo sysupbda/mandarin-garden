@@ -1,0 +1,54 @@
+{
+  "name": "taiwan-garden-e2e",
+  "version": "1.0.0",
+  "description": "Taiwan Garden Mandarin Learning System E2E Tests",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug",
+    "test:ui": "playwright test --ui",
+    "test:voice": "playwright test --project=voice-control",
+    "test:performance": "playwright test --project=performance",
+    "test:security": "playwright test --project=security",
+    "test:mobile": "playwright test --project=mobile-chrome --project=mobile-safari",
+    "test:tablet": "playwright test --project=tablet-safari",
+    "test:sync": "playwright test --project=sync-device-1 --project=sync-device-2",
+    "test:bdd": "playwright test --reporter=./tests/reporters/bdd-reporter.ts",
+    "show-report": "playwright show-report",
+    "install-deps": "playwright install chromium firefox webkit",
+    "dev:backend": "cd backend && cargo run",
+    "dev:frontend": "cd backend/web/leptos-app && trunk serve",
+    "setup-test-env": "node tests/scripts/setup-test-environment.js",
+    "clean-test-data": "node tests/scripts/clean-test-data.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.40.0",
+    "@types/node": "^20.0.0",
+    "allure-playwright": "^2.10.0",
+    "cucumber": "^10.0.0",
+    "@cucumber/cucumber": "^10.0.0",
+    "@faker-js/faker": "^8.0.0",
+    "typescript": "^5.0.0",
+    "dotenv": "^16.0.0",
+    "aws-sdk": "^2.1400.0",
+    "@aws-sdk/client-dynamodb": "^3.400.0",
+    "sharp": "^0.32.0",
+    "audio-buffer": "^4.0.0",
+    "web-audio-test-api": "^0.5.0"
+  },
+  "dependencies": {
+    "base64-js": "^1.5.1",
+    "jimp": "^0.22.0"
+  },
+  "keywords": [
+    "e2e",
+    "playwright",
+    "taiwan-mandarin",
+    "voice-control",
+    "bdd",
+    "accessibility",
+    "performance"
+  ],
+  "author": "Taiwan Garden Team",
+  "license": "MIT"
+}

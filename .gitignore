@@ -53,6 +53,13 @@ dist/
 out/
 *.app
 
+# Rust
+target/
+Cargo.lock
+**/*.rs.bk
+*.rlib
+*.rmeta
+
 # Environment variables
 .env
 .env.local

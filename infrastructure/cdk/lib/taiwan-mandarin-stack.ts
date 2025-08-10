@@ -166,18 +166,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
             type: codebuild.BuildEnvironmentVariableType.SECRETS_MANAGER,
             value: `${llmApiKeys.secretArn}:openaiApiKey`
           },
-          NATS_URL: {
-            type: codebuild.BuildEnvironmentVariableType.SECRETS_MANAGER,
-            value: `${natsCredentials.secretArn}:url`
-          },
-          NATS_USER: {
-            type: codebuild.BuildEnvironmentVariableType.SECRETS_MANAGER,
-            value: `${natsCredentials.secretArn}:user`
-          },
-          NATS_PASSWORD: {
-            type: codebuild.BuildEnvironmentVariableType.SECRETS_MANAGER,
-            value: `${natsCredentials.secretArn}:password`
-          }
+          // NATS configuration removed - using DynamoDB directly
         }
       },
       artifacts: codebuild.Artifacts.s3({
@@ -187,10 +176,8 @@ export class TaiwanMandarinStack extends cdk.Stack {
         packageZip: true,
         encryption: true
       }),
-      cache: codebuild.Cache.s3({
-        bucket: cacheBucket,
-        prefix: 'ios-build-cache'
-      }),
+      // Cache configuration using local storage
+      cache: codebuild.Cache.local(codebuild.LocalCacheMode.SOURCE),
       timeout: cdk.Duration.minutes(60)
     });
 
@@ -199,7 +186,6 @@ export class TaiwanMandarinStack extends cdk.Stack {
     cacheBucket.grantReadWrite(buildProject);
     appleCredentials.grantRead(buildProject);
     llmApiKeys.grantRead(buildProject);
-    natsCredentials.grantRead(buildProject);
 
     // Device Farm permissions (simplified - using emulators in CodeBuild)
     buildProject.addToRolePolicy(new iam.PolicyStatement({
@@ -296,8 +282,9 @@ export class TaiwanMandarinStack extends cdk.Stack {
       widgets: [
         [
           new cloudwatch.GraphWidget({
-            title: 'Build Success Rate',
-            left: [buildProject.metricSuccessRate()],
+            title: 'Build Metrics',
+            left: [buildProject.metricSucceededBuilds()],
+            right: [buildProject.metricFailedBuilds()],
             width: 12,
             height: 6
           }),
@@ -322,8 +309,8 @@ export class TaiwanMandarinStack extends cdk.Stack {
             height: 4
           }),
           new cloudwatch.SingleValueWidget({
-            title: 'Success Rate',
-            metrics: [buildProject.metricSuccessRate()],
+            title: 'Succeeded Builds',
+            metrics: [buildProject.metricSucceededBuilds()],
             width: 6,
             height: 4
           }),

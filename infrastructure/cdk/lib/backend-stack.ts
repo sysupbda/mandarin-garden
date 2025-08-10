@@ -373,44 +373,44 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     });
 
     // ===========================================
-    // NATS-DynamoDB Bridge Service
+    // NATS-DynamoDB Bridge Service - COMMENTED OUT (service not yet implemented)
     // ===========================================
-    const natsBridgeTaskDef = new ecs.FargateTaskDefinition(this, 'NATSBridgeTaskDef', {
-      family: 'mandarin-garden-nats-bridge',
-      memoryLimitMiB: 512,
-      cpu: 256,
-    });
+    // const natsBridgeTaskDef = new ecs.FargateTaskDefinition(this, 'NATSBridgeTaskDef', {
+    //   family: 'mandarin-garden-nats-bridge',
+    //   memoryLimitMiB: 512,
+    //   cpu: 256,
+    // });
 
-    const natsBridgeImage = new ecr_assets.DockerImageAsset(this, 'NATSBridgeImage', {
-      directory: '../../backend/services/nats-bridge',
-      platform: ecr_assets.Platform.LINUX_AMD64,
-    });
+    // const natsBridgeImage = new ecr_assets.DockerImageAsset(this, 'NATSBridgeImage', {
+    //   directory: '../../backend/services/nats-bridge',
+    //   platform: ecr_assets.Platform.LINUX_AMD64,
+    // });
 
-    const natsBridgeContainer = natsBridgeTaskDef.addContainer('nats-bridge', {
-      image: ecs.ContainerImage.fromDockerImageAsset(natsBridgeImage),
-      memoryLimitMiB: 512,
-      logging: ecs.LogDrivers.awsLogs({
-        streamPrefix: 'nats-bridge',
-        logRetention: logs.RetentionDays.ONE_WEEK,
-      }),
-      environment: {
-        RUST_LOG: 'nats_bridge=info',
-        NATS_URL: 'nats://nats-cluster:4222',
-        EVENTS_TABLE: eventsTable.tableName,
-      },
-      secrets: {
-        NATS_USER: ecs.Secret.fromSecretsManager(natsCredentials, 'user'),
-        NATS_PASSWORD: ecs.Secret.fromSecretsManager(natsCredentials, 'password'),
-      },
-    });
+    // const natsBridgeContainer = natsBridgeTaskDef.addContainer('nats-bridge', {
+    //   image: ecs.ContainerImage.fromDockerImageAsset(natsBridgeImage),
+    //   memoryLimitMiB: 512,
+    //   logging: ecs.LogDrivers.awsLogs({
+    //     streamPrefix: 'nats-bridge',
+    //     logRetention: logs.RetentionDays.ONE_WEEK,
+    //   }),
+    //   environment: {
+    //     RUST_LOG: 'nats_bridge=info',
+    //     NATS_URL: 'nats://nats-cluster:4222',
+    //     EVENTS_TABLE: eventsTable.tableName,
+    //   },
+    //   secrets: {
+    //     NATS_USER: ecs.Secret.fromSecretsManager(natsCredentials, 'user'),
+    //     NATS_PASSWORD: ecs.Secret.fromSecretsManager(natsCredentials, 'password'),
+    //   },
+    // });
 
-    const natsBridgeService = new ecs.FargateService(this, 'NATSBridgeService', {
-      cluster: this.cluster,
-      taskDefinition: natsBridgeTaskDef,
-      desiredCount: 1, // Single instance to avoid duplicate processing
-      serviceName: 'nats-bridge',
-      assignPublicIp: false,
-    });
+    // const natsBridgeService = new ecs.FargateService(this, 'NATSBridgeService', {
+    //   cluster: this.cluster,
+    //   taskDefinition: natsBridgeTaskDef,
+    //   desiredCount: 1, // Single instance to avoid duplicate processing
+    //   serviceName: 'nats-bridge',
+    //   assignPublicIp: false,
+    // });
 
     // ===========================================
     // ALB Target Groups and Routing
@@ -480,14 +480,14 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     // Grant DynamoDB permissions
     usersTable.grantReadWriteData(llmProxyTaskDef.taskRole);
     usageTable.grantReadWriteData(llmProxyTaskDef.taskRole);
-    eventsTable.grantReadWriteData(natsBridgeTaskDef.taskRole);
+    // eventsTable.grantReadWriteData(natsBridgeTaskDef.taskRole); // NATS Bridge commented out
 
     // Grant secrets access
     claudeApiKey.grantRead(llmProxyTaskDef.taskRole);
     openaiApiKey.grantRead(llmProxyTaskDef.taskRole);
     jwtSecret.grantRead(llmProxyTaskDef.taskRole);
     natsCredentials.grantRead(natsTaskDef.taskRole);
-    natsCredentials.grantRead(natsBridgeTaskDef.taskRole);
+    // natsCredentials.grantRead(natsBridgeTaskDef.taskRole); // NATS Bridge commented out
 
     // ===========================================
     // Route53 DNS Configuration
