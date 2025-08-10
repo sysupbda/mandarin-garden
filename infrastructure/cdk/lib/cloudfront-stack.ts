@@ -188,8 +188,8 @@ export class MandarinGardenCloudFrontStack extends cdk.Stack {
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER,
         },
 
-        // Static assets with longer cache
-        '*.wasm': {
+        // WASM assets with longer cache
+        '/wasm/*': {
           origin: new cloudfront_origins.S3Origin(this.webBucket, {
             originAccessIdentity: oai,
           }),
@@ -203,6 +203,17 @@ export class MandarinGardenCloudFrontStack extends cdk.Stack {
             enableAcceptEncodingGzip: true,
             enableAcceptEncodingBrotli: true,
           }),
+          responseHeadersPolicy,
+        },
+        
+        // Static assets with longer cache
+        '/static/*': {
+          origin: new cloudfront_origins.S3Origin(this.webBucket, {
+            originAccessIdentity: oai,
+          }),
+          compress: true,
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
           responseHeadersPolicy,
         },
       },
@@ -287,14 +298,14 @@ export class MandarinGardenCloudFrontStack extends cdk.Stack {
     // Initial Deployment (Optional)
     // ===========================================
     
-    // Deploy landing page
-    new s3deploy.BucketDeployment(this, 'DeployLandingPage', {
-      sources: [s3deploy.Source.asset('../../web/landing')],
-      destinationBucket: this.landingBucket,
-      destinationKeyPrefix: 'landing',
-      distribution: this.distribution,
-      distributionPaths: ['/landing/*'],
-    });
+    // Deploy landing page - commented out until landing page is created
+    // new s3deploy.BucketDeployment(this, 'DeployLandingPage', {
+    //   sources: [s3deploy.Source.asset('../../web/landing')],
+    //   destinationBucket: this.landingBucket,
+    //   destinationKeyPrefix: 'landing',
+    //   distribution: this.distribution,
+    //   distributionPaths: ['/landing/*'],
+    // });
 
     // Note: Main web app deployment should be handled by CI/CD pipeline
     
