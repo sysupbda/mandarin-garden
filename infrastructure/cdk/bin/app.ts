@@ -5,6 +5,7 @@ import { TaiwanMandarinStack } from '../lib/taiwan-mandarin-stack';
 import { MandarinGardenBackendStack } from '../lib/backend-stack';
 import { MandarinGardenCertificateStack } from '../lib/certificate-stack';
 import { MandarinGardenMonitoringStack } from '../lib/monitoring-stack';
+import { MandarinGardenCloudFrontStack } from '../lib/cloudfront-stack';
 
 const app = new cdk.App();
 
@@ -13,7 +14,7 @@ const githubOwner = app.node.tryGetContext('githubOwner') || process.env.GITHUB_
 const githubRepo = app.node.tryGetContext('githubRepo') || process.env.GITHUB_REPO || 'mandarin-garden';
 const githubBranch = app.node.tryGetContext('githubBranch') || process.env.GITHUB_BRANCH || 'main';
 const notificationEmail = app.node.tryGetContext('notificationEmail') || process.env.NOTIFICATION_EMAIL;
-const domainName = app.node.tryGetContext('domainName') || process.env.DOMAIN_NAME || 'mandaringardenapp.com';
+const domainName = app.node.tryGetContext('domainName') || process.env.DOMAIN_NAME || 'taiwangardenapp.com';
 const createHostedZone = app.node.tryGetContext('createHostedZone') === 'true' || process.env.CREATE_HOSTED_ZONE === 'true';
 
 // Define environment for stacks
@@ -41,8 +42,21 @@ const backendStack = new MandarinGardenBackendStack(app, 'MandarinGardenBackendS
   certificate: certificateStack.certificate,
   hostedZone: certificateStack.hostedZone,
   notificationEmail,
-  description: 'Mandarin Garden Backend Infrastructure - ECS, ALB, DynamoDB, Cognito',
+  description: 'Taiwan Garden Backend Infrastructure - ECS, ALB, DynamoDB, Cognito',
   crossRegionReferences: true, // Enable cross-region references
+});
+
+// CloudFront Distribution Stack (depends on certificate)
+const cloudFrontStack = new MandarinGardenCloudFrontStack(app, 'MandarinGardenCloudFrontStack', {
+  env: {
+    account: process.env.CDK_DEFAULT_ACCOUNT,
+    region: 'us-east-1' // CloudFront must be deployed in us-east-1
+  },
+  domainName,
+  certificate: certificateStack.certificate,
+  hostedZone: certificateStack.hostedZone,
+  description: 'Taiwan Garden CloudFront Distribution for Web Content Delivery',
+  crossRegionReferences: true,
 });
 
 // CI/CD Pipeline Stack (depends on backend)

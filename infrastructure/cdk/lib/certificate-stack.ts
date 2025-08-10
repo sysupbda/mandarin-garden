@@ -36,7 +36,7 @@ export class MandarinGardenCertificateStack extends cdk.Stack {
       // Create a new hosted zone
       this.hostedZone = new route53.PublicHostedZone(this, 'HostedZone', {
         zoneName: domainName,
-        comment: `Hosted zone for Mandarin Garden (${domainName})`,
+        comment: `Hosted zone for Taiwan Garden (${domainName})`,
       });
 
       // Output nameservers for domain configuration
@@ -65,9 +65,11 @@ export class MandarinGardenCertificateStack extends cdk.Stack {
       subjectAlternativeNames: [
         `*.${domainName}`,  // Wildcard for all subdomains
         `www.${domainName}`, // Explicit www
+        `api.${domainName}`, // API subdomain
+        `nats.${domainName}`, // NATS subdomain
       ],
       validation: acm.CertificateValidation.fromDns(this.hostedZone),
-      certificateName: `mandarin-garden-${domainName}`,
+      certificateName: `taiwan-garden-${domainName}`,
     });
 
     // The certificate ARN is needed by other stacks

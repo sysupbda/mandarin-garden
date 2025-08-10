@@ -13,8 +13,8 @@ let package = Package(
             targets: ["TaiwanMandarinCore"]),
     ],
     dependencies: [
-        // NATS client - simplified HTTP-based implementation
-        .package(url: "https://github.com/swift-server/async-http-client.git", from: "1.19.0"),
+        // AWS SDK for DynamoDB access
+        .package(url: "https://github.com/aws-amplify/aws-sdk-ios.git", from: "2.34.0"),
         // JSON handling
         .package(url: "https://github.com/apple/swift-protobuf.git", from: "1.25.0"),
         // Anthropic Claude API
@@ -28,7 +28,8 @@ let package = Package(
         .target(
             name: "TaiwanMandarinCore",
             dependencies: [
-                .product(name: "AsyncHTTPClient", package: "async-http-client"),
+                .product(name: "AWSCore", package: "aws-sdk-ios"),
+                .product(name: "AWSDynamoDB", package: "aws-sdk-ios"),
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
                 .product(name: "SwiftAnthropic", package: "SwiftAnthropic"),
                 .product(name: "OpenAI", package: "OpenAI"),

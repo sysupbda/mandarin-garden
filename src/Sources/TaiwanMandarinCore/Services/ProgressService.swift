@@ -1,30 +1,39 @@
-// Unified Progress Service - All progress through NATS
+// Unified Progress Service - All progress through DynamoDB
 // Single source of truth for all learning progress data
 
 import Foundation
 
-/// Centralized progress service using NATS as the indirection layer
-/// All services write to and read from NATS streams for progress tracking
+/// Centralized progress service using DynamoDB for cloud persistence
+/// All services write to and read from DynamoDB for progress tracking
 public class ProgressService {
-    private let natsService = NATSService()
+    private let dynamoService = DynamoDBService()
     private var progressCache: ProgressState = ProgressState()
     private var subscribers: [String: (ProgressState) -> Void] = [:]
+    private var userId: String = ""
     
-    public init() {
+    public init(userId: String = "") {
+        self.userId = userId
         Task {
-            await setupProgressSubscriptions()
+            await loadProgressFromCloud()
+        }
+    }
+    
+    public func setUserId(_ userId: String) {
+        self.userId = userId
+        Task {
+            await loadProgressFromCloud()
         }
     }
     
     // MARK: - Progress State Management
     
-    /// Get current progress state from NATS
+    /// Get current progress state from DynamoDB
     public func getCurrentProgress() async throws -> ProgressState {
-        // Read from NATS streams
-        let events = try await fetchProgressEvents()
+        // Read from DynamoDB
+        let progressData = try await dynamoService.getProgress(userId: userId)
         
-        // Rebuild state from events (Event Sourcing pattern)
-        let state = rebuildStateFromEvents(events)
+        // Rebuild state from DynamoDB data
+        let state = rebuildStateFromData(progressData)
         
         // Update cache
         progressCache = state
@@ -32,21 +41,25 @@ public class ProgressService {
         return state
     }
     
-    /// Subscribe to real-time progress updates
+    /// Subscribe to progress updates (polling-based for DynamoDB)
     public func subscribeToProgress(
         id: String,
         handler: @escaping (ProgressState) -> Void
-    ) async {
+    ) {
         subscribers[id] = handler
         
-        // Subscribe to NATS subjects
-        await natsService.subscribe("progress.>") { [weak self] data in
-            guard let self = self else { return }
-            
-            // Parse event and update state
-            if let event = try? JSONDecoder().decode(ProgressEvent.self, from: data) {
-                await self.handleProgressEvent(event)
-            }
+        // Start periodic polling for updates
+        Task {
+            await startProgressPolling()
+        }
+    }
+    
+    private func startProgressPolling() async {
+        // Poll every 5 seconds for updates
+        while true {
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            _ = try? await getCurrentProgress()
+            notifySubscribers()
         }
     }
     
@@ -59,16 +72,34 @@ public class ProgressService {
         accuracy: Float,
         responseTime: TimeInterval
     ) async throws {
-        let event = WordProgressEvent(
+        // Update progress in DynamoDB
+        try await dynamoService.updateProgress(
+            userId: userId,
             wordId: word.id,
-            word: word.chinese,
-            correct: correct,
-            accuracy: accuracy,
-            responseTime: responseTime,
-            timestamp: Date()
+            pronunciationScore: Double(accuracy),
+            attempts: 1,
+            remembered: correct
         )
         
-        try await natsService.publish("progress.word.completed", data: event)
+        // Record learning event
+        try await dynamoService.recordLearningEvent(
+            userId: userId,
+            eventType: "word_progress",
+            data: [
+                "wordId": word.id,
+                "word": word.chinese,
+                "correct": correct,
+                "accuracy": accuracy,
+                "responseTime": responseTime
+            ]
+        )
+        
+        // Update local cache
+        progressCache.totalWords += 1
+        if correct {
+            progressCache.correctWords += 1
+        }
+        notifySubscribers()
     }
     
     /// Record pronunciation progress
@@ -78,15 +109,29 @@ public class ProgressService {
         toneAccuracy: Float,
         fluency: Float
     ) async throws {
-        let event = PronunciationProgressEvent(
-            word: word,
-            accuracy: accuracy,
-            toneAccuracy: toneAccuracy,
-            fluency: fluency,
-            timestamp: Date()
+        // Record learning event in DynamoDB
+        try await dynamoService.recordLearningEvent(
+            userId: userId,
+            eventType: "pronunciation_progress",
+            data: [
+                "word": word,
+                "accuracy": accuracy,
+                "toneAccuracy": toneAccuracy,
+                "fluency": fluency
+            ]
         )
         
-        try await natsService.publish("progress.pronunciation", data: event)
+        // Update local cache
+        progressCache.pronunciationAttempts += 1
+        progressCache.averagePronunciationAccuracy = 
+            (progressCache.averagePronunciationAccuracy * Float(progressCache.pronunciationAttempts - 1) + accuracy) 
+            / Float(progressCache.pronunciationAttempts)
+        
+        if accuracy >= 95 {
+            progressCache.perfectPronunciations += 1
+        }
+        
+        notifySubscribers()
     }
     
     /// Record game progress
@@ -96,15 +141,31 @@ public class ProgressService {
         wordsCollected: Int,
         accuracy: Float
     ) async throws {
-        let event = GameProgressEvent(
+        // Save game score to DynamoDB
+        try await dynamoService.saveGameScore(
+            userId: userId,
             gameType: gameType,
             score: score,
-            wordsCollected: wordsCollected,
-            averageAccuracy: accuracy,
-            timestamp: Date()
+            accuracy: Double(accuracy),
+            duration: 0
         )
         
-        try await natsService.publish("progress.game.completed", data: event)
+        // Record learning event
+        try await dynamoService.recordLearningEvent(
+            userId: userId,
+            eventType: "game_completed",
+            data: [
+                "gameType": gameType,
+                "score": score,
+                "wordsCollected": wordsCollected,
+                "accuracy": accuracy
+            ]
+        )
+        
+        // Update local cache
+        progressCache.gamesPlayed += 1
+        progressCache.totalGameScore += score
+        notifySubscribers()
     }
     
     /// Record session completion
@@ -113,113 +174,113 @@ public class ProgressService {
         wordsStudied: Int,
         averageAccuracy: Float
     ) async throws {
-        let event = SessionProgressEvent(
-            duration: duration,
-            wordsStudied: wordsStudied,
-            averageAccuracy: averageAccuracy,
-            timestamp: Date()
+        // Record learning event in DynamoDB
+        try await dynamoService.recordLearningEvent(
+            userId: userId,
+            eventType: "session_completed",
+            data: [
+                "duration": duration,
+                "wordsStudied": wordsStudied,
+                "averageAccuracy": averageAccuracy
+            ]
         )
         
-        try await natsService.publish("progress.session.completed", data: event)
+        // Update local cache
+        progressCache.totalSessions += 1
+        progressCache.totalStudyTime += duration
+        notifySubscribers()
     }
     
     /// Record achievement unlock
     public func recordAchievement(_ achievement: Achievement) async throws {
-        try await natsService.publish("progress.achievement.unlocked", data: achievement)
-    }
-    
-    // MARK: - Event Consumption (Read Path)
-    
-    private func setupProgressSubscriptions() async {
-        // Subscribe to all progress events
-        let subjects = [
-            "progress.word.>",
-            "progress.pronunciation.>",
-            "progress.game.>",
-            "progress.session.>",
-            "progress.achievement.>"
-        ]
+        // Record achievement in DynamoDB
+        try await dynamoService.recordLearningEvent(
+            userId: userId,
+            eventType: "achievement_unlocked",
+            data: [
+                "achievementId": achievement.id,
+                "name": achievement.name,
+                "description": achievement.description
+            ]
+        )
         
-        for subject in subjects {
-            await natsService.subscribe(subject) { [weak self] data in
-                await self?.processProgressData(data)
-            }
-        }
-    }
-    
-    private func processProgressData(_ data: Data) async {
-        // Update local cache from NATS events
-        if let event = try? JSONDecoder().decode(ProgressEvent.self, from: data) {
-            await handleProgressEvent(event)
-        }
-    }
-    
-    private func handleProgressEvent(_ event: ProgressEvent) async {
-        // Update cached state
-        switch event.type {
-        case .word:
-            progressCache.totalWords += 1
-            if event.correct {
-                progressCache.correctWords += 1
-            }
-            
-        case .pronunciation:
-            progressCache.pronunciationAttempts += 1
-            progressCache.averagePronunciationAccuracy = 
-                (progressCache.averagePronunciationAccuracy * Float(progressCache.pronunciationAttempts - 1) + event.accuracy) 
-                / Float(progressCache.pronunciationAttempts)
-            
-            if event.accuracy >= 95 {
-                progressCache.perfectPronunciations += 1
-            }
-            
-        case .game:
-            progressCache.gamesPlayed += 1
-            progressCache.totalGameScore += event.score ?? 0
-            
-        case .session:
-            progressCache.totalSessions += 1
-            progressCache.totalStudyTime += event.duration ?? 0
-            
-        case .achievement:
-            progressCache.achievements.append(event.achievementId ?? "")
-        }
-        
-        // Calculate derived metrics
-        updateDerivedMetrics()
-        
-        // Notify subscribers
+        // Update local cache
+        progressCache.achievements.append(achievement.id)
         notifySubscribers()
     }
     
-    private func fetchProgressEvents() async throws -> [ProgressEvent] {
-        // Fetch historical events from NATS JetStream
-        // This would query the LEARNING_PROGRESS stream
+    // MARK: - Data Loading
+    
+    private func loadProgressFromCloud() async {
+        guard !userId.isEmpty else { return }
         
-        // Simplified for now - in production would use NATS JetStream consumer
-        return []
+        do {
+            // Load progress data from DynamoDB
+            progressCache = try await getCurrentProgress()
+            
+            // Load recent events
+            let events = try await dynamoService.queryLearningEvents(
+                userId: userId,
+                limit: 100
+            )
+            
+            // Process events to update cache
+            for event in events {
+                processEvent(event)
+            }
+            
+            notifySubscribers()
+        } catch {
+            print("Failed to load progress: \(error)")
+        }
     }
     
-    private func rebuildStateFromEvents(_ events: [ProgressEvent]) -> ProgressState {
+    private func processEvent(_ eventData: [String: Any]) {
+        guard let eventType = eventData["eventType"] as? String else { return }
+        
+        switch eventType {
+        case "word_progress":
+            if let correct = eventData["correct"] as? Bool {
+                progressCache.totalWords += 1
+                if correct {
+                    progressCache.correctWords += 1
+                }
+            }
+        case "pronunciation_progress":
+            progressCache.pronunciationAttempts += 1
+        case "game_completed":
+            progressCache.gamesPlayed += 1
+        case "session_completed":
+            progressCache.totalSessions += 1
+        case "achievement_unlocked":
+            if let achievementId = eventData["achievementId"] as? String {
+                progressCache.achievements.append(achievementId)
+            }
+        default:
+            break
+        }
+    }
+    
+    private func rebuildStateFromData(_ progressData: [[String: Any]]) -> ProgressState {
         var state = ProgressState()
         
-        for event in events {
-            // Apply each event to rebuild state
-            switch event.type {
-            case .word:
+        // Aggregate progress data from DynamoDB
+        for item in progressData {
+            if let wordId = item["SK"] as? String,
+               wordId.starts(with: "WORD#") {
                 state.totalWords += 1
-                if event.correct {
+                if let remembered = item["remembered"] as? Bool, remembered {
                     state.correctWords += 1
                 }
-            case .pronunciation:
-                state.pronunciationAttempts += 1
-            case .game:
-                state.gamesPlayed += 1
-            case .session:
-                state.totalSessions += 1
-            case .achievement:
-                state.achievements.append(event.achievementId ?? "")
+                if let score = item["pronunciationScore"] as? Double {
+                    state.averagePronunciationAccuracy += Float(score)
+                }
             }
+        }
+        
+        // Calculate averages
+        if state.totalWords > 0 {
+            state.averagePronunciationAccuracy /= Float(state.totalWords)
         }
         
         return state
@@ -277,13 +338,13 @@ public class ProgressService {
         }
     }
     
-    // MARK: - Query Methods (All from NATS)
+    // MARK: - Query Methods (All from DynamoDB)
     
     /// Get learning statistics for a specific time period
     public func getStatistics(from startDate: Date, to endDate: Date) async throws -> Statistics {
-        // Query NATS JetStream with time filter
-        let events = try await queryNATSStream(
-            stream: "LEARNING_PROGRESS",
+        // Query DynamoDB with time filter
+        let events = try await dynamoService.queryLearningEvents(
+            userId: userId,
             startTime: startDate,
             endTime: endDate
         )
@@ -293,53 +354,57 @@ public class ProgressService {
     
     /// Get word-specific progress
     public func getWordProgress(wordId: String) async throws -> WordProgress? {
-        // Query NATS for specific word events
-        let events = try await queryNATSStream(
-            stream: "LEARNING_PROGRESS",
-            subject: "progress.word.\(wordId)"
-        )
+        // Query DynamoDB for specific word progress
+        let progressData = try await dynamoService.getProgress(userId: userId)
         
-        return buildWordProgress(from: events)
+        for item in progressData {
+            if let sk = item["SK"] as? String,
+               sk == "WORD#\(wordId)" {
+                return WordProgress(
+                    attempts: item["attempts"] as? Int ?? 0,
+                    successes: (item["remembered"] as? Bool ?? false) ? 1 : 0,
+                    averageResponseTime: 0,
+                    lastSeen: nil
+                )
+            }
+        }
+        
+        return nil
     }
     
-    /// Get leaderboard data (if multiplayer)
+    /// Get leaderboard data
     public func getLeaderboard() async throws -> [LeaderboardEntry] {
-        // Query aggregated progress from all users via NATS
-        // This would require a separate NATS subject for leaderboard data
+        // Would require a global secondary index on DynamoDB
+        // For now, return empty
         return []
     }
     
-    private func queryNATSStream(
-        stream: String,
-        subject: String? = nil,
-        startTime: Date? = nil,
-        endTime: Date? = nil
-    ) async throws -> [ProgressEvent] {
-        // In production, this would use NATS JetStream consumer API
-        // to query historical messages with filters
-        return []
-    }
-    
-    private func calculateStatistics(from events: [ProgressEvent]) -> Statistics {
-        Statistics(
-            totalWords: events.filter { $0.type == .word }.count,
-            averageAccuracy: events.compactMap { $0.accuracy }.reduce(0, +) / Float(events.count),
-            totalTime: events.compactMap { $0.duration }.reduce(0, +)
-        )
-    }
-    
-    private func buildWordProgress(from events: [ProgressEvent]) -> WordProgress? {
-        guard !events.isEmpty else { return nil }
+    private func calculateStatistics(from events: [[String: Any]]) -> Statistics {
+        var totalWords = 0
+        var totalAccuracy: Float = 0
+        var totalTime: TimeInterval = 0
         
-        let attempts = events.count
-        let successes = events.filter { $0.correct }.count
-        let averageTime = events.compactMap { $0.responseTime }.reduce(0, +) / Double(attempts)
+        for event in events {
+            if let eventType = event["eventType"] as? String {
+                if eventType == "word_progress" {
+                    totalWords += 1
+                    if let accuracy = event["accuracy"] as? Float {
+                        totalAccuracy += accuracy
+                    }
+                }
+                if eventType == "session_completed",
+                   let duration = event["duration"] as? TimeInterval {
+                    totalTime += duration
+                }
+            }
+        }
         
-        return WordProgress(
-            attempts: attempts,
-            successes: successes,
-            averageResponseTime: averageTime,
-            lastSeen: events.last?.timestamp
+        let averageAccuracy = totalWords > 0 ? totalAccuracy / Float(totalWords) : 0
+        
+        return Statistics(
+            totalWords: totalWords,
+            averageAccuracy: averageAccuracy,
+            totalTime: totalTime
         )
     }
 }
