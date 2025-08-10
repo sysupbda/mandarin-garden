@@ -8,17 +8,27 @@ import AVFoundation
 /// Voice-controlled game engine for pronunciation practice
 /// All gameplay controlled through voice accuracy - no touch/manual input
 public class VoiceGameEngine: NSObject {
-    private let pronunciationService = PronunciationService()
+    private let pronunciationService: PronunciationService
     private let audioService = AudioService()
-    private let natsService = NATSService()
-    private let schedulingService = SchedulingService()
+    private let dynamoService = DynamoDBService()
+    private let schedulingService: SchedulingService
+    private var userId: String = ""
     
     // Active game state
     private var currentGame: VoiceGame?
     private var continuousListening = false
     
-    public override init() {
+    public init(userId: String = "") {
+        self.userId = userId
+        self.pronunciationService = PronunciationService(userId: userId)
+        self.schedulingService = SchedulingService(userId: userId)
         super.init()
+    }
+    
+    public func setUserId(_ userId: String) {
+        self.userId = userId
+        self.pronunciationService.setUserId(userId)
+        self.schedulingService.setUserId(userId)
     }
     
     // MARK: - Game Creation
@@ -113,14 +123,27 @@ public class VoiceGameEngine: NSObject {
     // MARK: - Metrics Tracking
     
     private func trackGameMetrics(_ result: PronunciationResult) async throws {
-        let metrics = GameMetrics(
-            gameType: currentGame?.gameType ?? .snake,
-            accuracy: result.overallScore,
-            wordCompleted: result.targetText,
-            timestamp: Date()
+        let gameType = currentGame?.gameType ?? .snake
+        
+        // Save game score to DynamoDB
+        try await dynamoService.saveGameScore(
+            userId: userId,
+            gameType: gameType.rawValue,
+            score: Int(result.overallScore * 10), // Convert to points
+            accuracy: Double(result.overallScore),
+            duration: 0 // Will be updated when game ends
         )
         
-        try await natsService.publish("game.metrics", data: metrics)
+        // Record learning event
+        try await dynamoService.recordLearningEvent(
+            userId: userId,
+            eventType: "game_word_completed",
+            data: [
+                "gameType": gameType.rawValue,
+                "accuracy": result.overallScore,
+                "wordCompleted": result.targetText
+            ]
+        )
     }
 }
 

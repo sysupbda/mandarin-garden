@@ -82,11 +82,12 @@ const monitoringStack = new MandarinGardenMonitoringStack(app, 'MandarinGardenMo
 
 // Add stack dependencies
 backendStack.addDependency(certificateStack);
+cloudFrontStack.addDependency(certificateStack);
 pipelineStack.addDependency(backendStack);
 monitoringStack.addDependency(backendStack);
 
 // Tag all resources
-cdk.Tags.of(app).add('Project', 'MandarinGarden');
+cdk.Tags.of(app).add('Project', 'TaiwanGarden');
 cdk.Tags.of(app).add('Environment', process.env.ENVIRONMENT || 'production');
 cdk.Tags.of(app).add('ManagedBy', 'CDK');
 cdk.Tags.of(app).add('Domain', domainName);

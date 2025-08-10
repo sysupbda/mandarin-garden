@@ -7,9 +7,10 @@ import CoreData
 /// Intelligent scheduling system optimized for ADHD learners
 /// Implements modified SM-2 algorithm with micro-sessions and attention tracking
 public class SchedulingService {
-    private let natsService = NATSService()
+    private let dynamoService = DynamoDBService()
     private let llmService = SimplifiedLLMService()
     private let persistentContainer: NSPersistentContainer
+    private var userId: String = ""
     
     // ADHD optimization parameters
     private let minSessionMinutes = 5
@@ -17,7 +18,8 @@ public class SchedulingService {
     private let optimalWordCount = 7  // Magic number for memory
     private let attentionCurveDecay = 0.85
     
-    public init() {
+    public init(userId: String = "") {
+        self.userId = userId
         // Initialize Core Data
         persistentContainer = NSPersistentContainer(name: "TaiwanMandarin")
         persistentContainer.loadPersistentStores { _, error in
@@ -25,6 +27,10 @@ public class SchedulingService {
                 print("Core Data failed to load: \(error)")
             }
         }
+    }
+    
+    public func setUserId(_ userId: String) {
+        self.userId = userId
     }
     
     // MARK: - Session Management
@@ -55,8 +61,18 @@ public class SchedulingService {
             sessionType: determineSessionType(attention: attentionLevel)
         )
         
-        // Publish session start event
-        try await natsService.publish("learning.session.started", data: session)
+        // Record session start event in DynamoDB
+        try await dynamoService.recordLearningEvent(
+            userId: userId,
+            eventType: "session_started",
+            data: [
+                "sessionId": session.id,
+                "wordCount": session.words.count,
+                "duration": session.duration,
+                "attentionLevel": session.attentionLevel,
+                "sessionType": session.sessionType.rawValue
+            ]
+        )
         
         return session
     }
@@ -79,15 +95,25 @@ public class SchedulingService {
         // Persist changes
         try context.save()
         
-        // Publish learning event
-        let event = LearningEvent(
-            wordId: word.id,
-            correct: correct,
-            responseTime: responseTime,
-            timestamp: Date()
+        // Record learning event in DynamoDB
+        try await dynamoService.recordLearningEvent(
+            userId: userId,
+            eventType: "word_completed",
+            data: [
+                "wordId": word.id,
+                "correct": correct,
+                "responseTime": responseTime
+            ]
         )
         
-        try await natsService.publish("learning.word.completed", data: event)
+        // Schedule next review in DynamoDB
+        try await dynamoService.scheduleReview(
+            userId: userId,
+            wordId: word.id,
+            scheduledTime: updatedWord.nextReviewDate,
+            interval: updatedWord.repetitionInterval,
+            easeFactor: updatedWord.easinessFactor
+        )
         
         // Use LLM to generate personalized hint if incorrect
         if !correct {
@@ -279,25 +305,58 @@ public class SchedulingService {
         }
     }
     
-    // MARK: - Cross-Device Sync
+    // MARK: - Cloud Sync
     
-    /// Sync scheduling data across devices via NATS
-    public func syncAcrossDevices() async throws {
+    /// Sync scheduling data to DynamoDB
+    public func syncToCloud() async throws {
         let context = persistentContainer.viewContext
         
         // Fetch all words with their scheduling data
         let request = NSFetchRequest<NSManagedObject>(entityName: "Word")
         let words = try context.fetch(request).compactMap { Word(managedObject: $0) }
         
-        // Create sync package
-        let syncData = SchedulingSyncData(
-            deviceId: getDeviceId(),
-            words: words,
-            timestamp: Date()
-        )
+        // Batch write to DynamoDB
+        var items: [[String: Any]] = []
+        for word in words {
+            items.append([
+                "PK": userId,
+                "SK": "WORD#\(word.id)",
+                "wordId": word.id,
+                "chinese": word.chinese,
+                "english": word.english,
+                "easinessFactor": word.easinessFactor,
+                "repetitionInterval": word.repetitionInterval,
+                "repetitionCount": word.repetitionCount,
+                "nextReviewDate": ISO8601DateFormatter().string(from: word.nextReviewDate),
+                "lastReviewDate": word.lastReviewDate != nil ? ISO8601DateFormatter().string(from: word.lastReviewDate!) : nil
+            ])
+        }
         
-        // Publish to NATS for other devices
-        try await natsService.publish("sync.scheduling.data", data: syncData)
+        if !items.isEmpty {
+            try await dynamoService.batchWrite(tableName: "TaiwanMandarinSchedule", items: items)
+        }
+    }
+    
+    /// Load scheduling data from DynamoDB
+    public func loadFromCloud() async throws {
+        // Get due reviews from DynamoDB
+        let dueReviews = try await dynamoService.getDueReviews(userId: userId)
+        
+        // Update Core Data with cloud data
+        let context = persistentContainer.viewContext
+        for review in dueReviews {
+            if let wordId = review["wordId"] as? String {
+                // Update or create word in Core Data
+                updateLocalWord(wordId: wordId, data: review, context: context)
+            }
+        }
+        
+        try context.save()
+    }
+    
+    private func updateLocalWord(wordId: String, data: [String: Any], context: NSManagedObjectContext) {
+        // Implementation to update Core Data from DynamoDB data
+        // This would find or create the word and update its scheduling properties
     }
     
     private func getDeviceId() -> String {

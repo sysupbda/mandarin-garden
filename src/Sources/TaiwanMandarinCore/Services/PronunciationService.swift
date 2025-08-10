@@ -11,7 +11,8 @@ public class PronunciationService: NSObject {
     private let speechRecognizer: SFSpeechRecognizer
     private let audioEngine = AVAudioEngine()
     private let llmService = SimplifiedLLMService()
-    private let natsService = NATSService()
+    private let dynamoService = DynamoDBService()
+    private var userId: String = ""
     
     // Recognition state
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
@@ -20,7 +21,8 @@ public class PronunciationService: NSObject {
     // Performance metrics
     private var latencyTracker = LatencyTracker()
     
-    public override init() {
+    public init(userId: String = "") {
+        self.userId = userId
         // Initialize speech recognizer for Taiwan Mandarin
         self.speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-TW"))!
         super.init()
@@ -29,6 +31,10 @@ public class PronunciationService: NSObject {
         SFSpeechRecognizer.requestAuthorization { status in
             print("Speech recognition authorization: \(status)")
         }
+    }
+    
+    public func setUserId(_ userId: String) {
+        self.userId = userId
     }
     
     // MARK: - Core Analysis
@@ -61,10 +67,20 @@ public class PronunciationService: NSObject {
                 
                 onResult(analysis)
                 
-                // Publish to NATS for tracking
-                try? await self.natsService.publish(
-                    "metrics.pronunciation.analysis",
-                    data: analysis
+                // Store in DynamoDB for tracking
+                try? await self.dynamoService.recordLearningEvent(
+                    userId: self.userId,
+                    eventType: "pronunciation_analysis",
+                    data: [
+                        "recognizedText": analysis.recognizedText,
+                        "targetText": analysis.targetText,
+                        "overallScore": analysis.overallScore,
+                        "characterAccuracy": analysis.characterAccuracy,
+                        "toneAccuracy": analysis.toneAccuracy,
+                        "fluencyScore": analysis.fluencyScore,
+                        "taiwanScore": analysis.taiwanScore,
+                        "latency": analysis.latency
+                    ]
                 )
             }
         }

@@ -12,8 +12,9 @@ import AVFoundation
 /// Uses LLM APIs for intelligent content extraction and processing
 public class ContentInputService {
     private let llmService = SimplifiedLLMService()
-    private let natsService = NATSService()
-    private let schedulingService = SchedulingService()
+    private let dynamoService = DynamoDBService()
+    private let schedulingService: SchedulingService
+    private var userId: String = ""
     
     // Vision components
     private let textRecognizer = VNRecognizeTextRequest()
@@ -22,11 +23,19 @@ public class ContentInputService {
     private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-TW"))
     private let audioEngine = AVAudioEngine()
     
-    public init() {
+    public init(userId: String = "") {
+        self.userId = userId
+        self.schedulingService = SchedulingService(userId: userId)
+        
         // Configure text recognition for Traditional Chinese
         textRecognizer.recognitionLevel = .accurate
         textRecognizer.recognitionLanguages = ["zh-Hant"]
         textRecognizer.usesLanguageCorrection = true
+    }
+    
+    public func setUserId(_ userId: String) {
+        self.userId = userId
+        self.schedulingService.setUserId(userId)
     }
     
     // MARK: - Journal Processing
@@ -78,8 +87,18 @@ public class ContentInputService {
             culturalNotes: (json["cultural_notes"] as? [String]) ?? []
         )
         
-        // Publish to NATS
-        try await natsService.publish("content.journal.processed", data: result)
+        // Store in DynamoDB
+        try await dynamoService.saveContent(
+            userId: userId,
+            contentType: "journal",
+            content: text.data(using: .utf8) ?? Data(),
+            metadata: [
+                "extractedWords": result.extractedWords,
+                "phrases": result.phrases,
+                "grammarPoints": result.grammarPoints,
+                "culturalNotes": result.culturalNotes
+            ]
+        )
         
         return result
     }
@@ -130,8 +149,17 @@ public class ContentInputService {
             imageType: detectImageType(recognizedText)
         )
         
-        // Store in NATS
-        try await natsService.publish("content.images.processed", data: result)
+        // Store in DynamoDB
+        try await dynamoService.saveContent(
+            userId: userId,
+            contentType: "image_ocr",
+            content: recognizedText.data(using: .utf8) ?? Data(),
+            metadata: [
+                "processedContent": result.processedContent,
+                "confidence": result.confidence,
+                "imageType": result.imageType.rawValue
+            ]
+        )
         
         return result
     }
@@ -186,8 +214,17 @@ public class ContentInputService {
             languageConfidence: result.speechRecognitionMetadata?.speakingRate ?? 0
         )
         
-        // Publish to NATS
-        try await natsService.publish("content.audio.transcribed", data: result)
+        // Store in DynamoDB
+        try await dynamoService.saveContent(
+            userId: userId,
+            contentType: "audio_transcript",
+            content: transcription.data(using: .utf8) ?? Data(),
+            metadata: [
+                "processedContent": result.processedContent,
+                "duration": result.duration,
+                "languageConfidence": result.languageConfidence
+            ]
+        )
         
         return result
     }

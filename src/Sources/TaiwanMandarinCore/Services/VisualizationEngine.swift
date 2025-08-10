@@ -11,7 +11,8 @@ import MetalKit
 public class VisualizationEngine: NSObject {
     private let sceneView: SCNView
     private let scene: SCNScene
-    private let natsService = NATSService()
+    private let dynamoService = DynamoDBService()
+    private var userId: String = ""
     
     // Tree components
     private var treeNode: SCNNode!
@@ -29,10 +30,11 @@ public class VisualizationEngine: NSObject {
     // Progress data
     private var currentProgress: ProgressData
     
-    public init(sceneView: SCNView) {
+    public init(sceneView: SCNView, userId: String = "") {
         self.sceneView = sceneView
         self.scene = SCNScene()
         self.currentProgress = ProgressData()
+        self.userId = userId
         
         super.init()
         
@@ -42,6 +44,50 @@ public class VisualizationEngine: NSObject {
         setupTree()
         setupFlowerField()
         enableMetalOptimizations()
+        
+        // Load progress from cloud
+        Task {
+            await loadProgressFromCloud()
+        }
+    }
+    
+    public func setUserId(_ userId: String) {
+        self.userId = userId
+        Task {
+            await loadProgressFromCloud()
+        }
+    }
+    
+    private func loadProgressFromCloud() async {
+        do {
+            // Load progress data from DynamoDB
+            let progressData = try await dynamoService.getProgress(userId: userId)
+            updateVisualizationFromProgress(progressData)
+        } catch {
+            print("Failed to load progress: \(error)")
+        }
+    }
+    
+    private func updateVisualizationFromProgress(_ progressData: [[String: Any]]) {
+        // Calculate overall progress from DynamoDB data
+        var totalWords = 0
+        var correctWords = 0
+        
+        for item in progressData {
+            if let _ = item["wordId"] as? String {
+                totalWords += 1
+                if let remembered = item["remembered"] as? Bool, remembered {
+                    correctWords += 1
+                }
+            }
+        }
+        
+        let progressPercent = totalWords > 0 ? Float(correctWords) / Float(totalWords) : 0
+        currentProgress.overallProgress = progressPercent
+        currentProgress.wordsLearned = totalWords
+        
+        // Update tree growth based on progress
+        updateTreeGrowth(progress: progressPercent)
     }
     
     // MARK: - Scene Setup
