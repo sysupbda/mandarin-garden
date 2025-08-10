@@ -1,0 +1,78 @@
+/* Custom styles for Taiwan Mandarin Garden */
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+.animate-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Waveform visualization */
+#waveform {
+    background: linear-gradient(to bottom, #f0fdf4, #dcfce7);
+    border-radius: 0.5rem;
+}
+
+/* Garden canvas */
+#garden-canvas {
+    background: linear-gradient(to bottom, #dbeafe, #f0fdf4);
+}
+
+/* Loading spinner */
+.spinner {
+    border: 3px solid #f3f3f3;
+    border-top: 3px solid #10b981;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Custom button hover effects */
+button {
+    transition: all 0.2s ease-in-out;
+}
+
+button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* Accuracy indicator colors */
+.accuracy-excellent {
+    color: #10b981;
+}
+
+.accuracy-good {
+    color: #eab308;
+}
+
+.accuracy-poor {
+    color: #ef4444;
+}
+
+/* Progress bar animation */
+.progress-bar {
+    transition: width 0.5s ease-in-out;
+}
+
+/* Card hover effects */
+.feature-card {
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+
+.feature-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+}
