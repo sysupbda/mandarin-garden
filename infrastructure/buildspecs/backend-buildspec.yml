@@ -1,0 +1,226 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      docker: 24
+      python: 3.11
+    commands:
+      - echo "Installing Rust toolchain"
+      - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+      - source $HOME/.cargo/env
+      - rustup default stable
+      - rustup target add x86_64-unknown-linux-gnu
+      
+      # Install build dependencies
+      - apt-get update -y
+      - apt-get install -y pkg-config libssl-dev
+
+  pre_build:
+    commands:
+      - echo "Pre-build phase starting at `date`"
+      
+      # Login to ECR
+      - echo "Logging in to Amazon ECR..."
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+      
+      # Setup build variables
+      - export REPOSITORY_URI_LLM_PROXY=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/mandarin-garden-llm-proxy
+      - export REPOSITORY_URI_NATS_BRIDGE=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/mandarin-garden-nats-bridge
+      - export IMAGE_TAG=${CODEBUILD_RESOLVED_SOURCE_VERSION:0:7}
+      - echo "Image tag is $IMAGE_TAG"
+      
+      # Create ECR repositories if they don't exist
+      - |
+        aws ecr describe-repositories --repository-names mandarin-garden-llm-proxy || \
+        aws ecr create-repository --repository-name mandarin-garden-llm-proxy --image-scanning-configuration scanOnPush=true
+      - |
+        aws ecr describe-repositories --repository-names mandarin-garden-nats-bridge || \
+        aws ecr create-repository --repository-name mandarin-garden-nats-bridge --image-scanning-configuration scanOnPush=true
+
+  build:
+    commands:
+      - echo "Build phase starting at `date`"
+      
+      # Run Rust tests
+      - echo "Running Rust tests..."
+      - cd backend
+      - cargo test --all --release
+      
+      # Run clippy for linting
+      - cargo clippy --all -- -D warnings
+      
+      # Build Docker images
+      - echo "Building LLM Proxy Docker image..."
+      - cd $CODEBUILD_SRC_DIR
+      - docker build -f backend/services/llm-proxy/Dockerfile -t $REPOSITORY_URI_LLM_PROXY:latest .
+      - docker tag $REPOSITORY_URI_LLM_PROXY:latest $REPOSITORY_URI_LLM_PROXY:$IMAGE_TAG
+      
+      - echo "Building NATS Bridge Docker image..."
+      - docker build -f backend/services/nats-bridge/Dockerfile -t $REPOSITORY_URI_NATS_BRIDGE:latest .
+      - docker tag $REPOSITORY_URI_NATS_BRIDGE:latest $REPOSITORY_URI_NATS_BRIDGE:$IMAGE_TAG
+
+  post_build:
+    commands:
+      - echo "Post-build phase starting at `date`"
+      
+      # Push Docker images to ECR
+      - echo "Pushing LLM Proxy image to ECR..."
+      - docker push $REPOSITORY_URI_LLM_PROXY:latest
+      - docker push $REPOSITORY_URI_LLM_PROXY:$IMAGE_TAG
+      
+      - echo "Pushing NATS Bridge image to ECR..."
+      - docker push $REPOSITORY_URI_NATS_BRIDGE:latest
+      - docker push $REPOSITORY_URI_NATS_BRIDGE:$IMAGE_TAG
+      
+      # Create ECS task definition files
+      - echo "Creating ECS task definitions..."
+      - |
+        cat > llm-proxy-taskdef.json << EOF
+        {
+          "family": "mandarin-garden-llm-proxy",
+          "requiresCompatibilities": ["FARGATE"],
+          "networkMode": "awsvpc",
+          "cpu": "512",
+          "memory": "1024",
+          "containerDefinitions": [
+            {
+              "name": "llm-proxy",
+              "image": "${REPOSITORY_URI_LLM_PROXY}:${IMAGE_TAG}",
+              "essential": true,
+              "portMappings": [
+                {
+                  "containerPort": 3000,
+                  "protocol": "tcp"
+                }
+              ],
+              "environment": [
+                {
+                  "name": "RUST_LOG",
+                  "value": "llm_proxy=info"
+                }
+              ],
+              "secrets": [
+                {
+                  "name": "JWT_SECRET",
+                  "valueFrom": "arn:aws:secretsmanager:${AWS_DEFAULT_REGION}:${AWS_ACCOUNT_ID}:secret:mandarin-garden/jwt-secret:secret::"
+                },
+                {
+                  "name": "CLAUDE_API_KEY",
+                  "valueFrom": "arn:aws:secretsmanager:${AWS_DEFAULT_REGION}:${AWS_ACCOUNT_ID}:secret:mandarin-garden/claude-api-key:api_key::"
+                },
+                {
+                  "name": "OPENAI_API_KEY",
+                  "valueFrom": "arn:aws:secretsmanager:${AWS_DEFAULT_REGION}:${AWS_ACCOUNT_ID}:secret:mandarin-garden/openai-api-key:api_key::"
+                }
+              ],
+              "logConfiguration": {
+                "logDriver": "awslogs",
+                "options": {
+                  "awslogs-group": "/ecs/mandarin-garden/llm-proxy",
+                  "awslogs-region": "${AWS_DEFAULT_REGION}",
+                  "awslogs-stream-prefix": "ecs"
+                }
+              },
+              "healthCheck": {
+                "command": ["CMD-SHELL", "curl -f http://localhost:3000/health || exit 1"],
+                "interval": 30,
+                "timeout": 5,
+                "retries": 3,
+                "startPeriod": 60
+              }
+            }
+          ]
+        }
+        EOF
+      
+      - |
+        cat > nats-bridge-taskdef.json << EOF
+        {
+          "family": "mandarin-garden-nats-bridge",
+          "requiresCompatibilities": ["FARGATE"],
+          "networkMode": "awsvpc",
+          "cpu": "256",
+          "memory": "512",
+          "containerDefinitions": [
+            {
+              "name": "nats-bridge",
+              "image": "${REPOSITORY_URI_NATS_BRIDGE}:${IMAGE_TAG}",
+              "essential": true,
+              "environment": [
+                {
+                  "name": "RUST_LOG",
+                  "value": "nats_bridge=info"
+                },
+                {
+                  "name": "NATS_URL",
+                  "value": "nats://nats-cluster:4222"
+                },
+                {
+                  "name": "EVENTS_TABLE",
+                  "value": "TaiwanMandarinEvents"
+                }
+              ],
+              "secrets": [
+                {
+                  "name": "NATS_USER",
+                  "valueFrom": "arn:aws:secretsmanager:${AWS_DEFAULT_REGION}:${AWS_ACCOUNT_ID}:secret:mandarin-garden/nats-credentials:user::"
+                },
+                {
+                  "name": "NATS_PASSWORD",
+                  "valueFrom": "arn:aws:secretsmanager:${AWS_DEFAULT_REGION}:${AWS_ACCOUNT_ID}:secret:mandarin-garden/nats-credentials:password::"
+                }
+              ],
+              "logConfiguration": {
+                "logDriver": "awslogs",
+                "options": {
+                  "awslogs-group": "/ecs/mandarin-garden/nats-bridge",
+                  "awslogs-region": "${AWS_DEFAULT_REGION}",
+                  "awslogs-stream-prefix": "ecs"
+                }
+              }
+            }
+          ]
+        }
+        EOF
+      
+      # Generate deployment manifest
+      - |
+        cat > deployment-manifest.json << EOF
+        {
+          "version": "1.0",
+          "images": {
+            "llm-proxy": "${REPOSITORY_URI_LLM_PROXY}:${IMAGE_TAG}",
+            "nats-bridge": "${REPOSITORY_URI_NATS_BRIDGE}:${IMAGE_TAG}"
+          },
+          "taskDefinitions": {
+            "llm-proxy": "llm-proxy-taskdef.json",
+            "nats-bridge": "nats-bridge-taskdef.json"
+          },
+          "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+          "commit": "${CODEBUILD_RESOLVED_SOURCE_VERSION}"
+        }
+        EOF
+      
+      # Upload metrics to CloudWatch
+      - |
+        aws cloudwatch put-metric-data \
+          --namespace "MandarinGarden/Build" \
+          --metric-name "BackendBuildSuccess" \
+          --value 1 \
+          --unit Count
+      
+      - echo "Build completed successfully!"
+
+artifacts:
+  files:
+    - 'llm-proxy-taskdef.json'
+    - 'nats-bridge-taskdef.json'
+    - 'deployment-manifest.json'
+  name: backend-build-${CODEBUILD_BUILD_NUMBER}
+
+cache:
+  paths:
+    - '/root/.cargo/**/*'
+    - '/root/.rustup/**/*'
+    - 'backend/target/**/*'

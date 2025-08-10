@@ -15,6 +15,7 @@ export interface TaiwanMandarinStackProps extends cdk.StackProps {
   githubRepo: string;
   githubBranch?: string;
   notificationEmail?: string;
+  domainName?: string;
 }
 
 export class TaiwanMandarinStack extends cdk.Stack {
