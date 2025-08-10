@@ -96,12 +96,22 @@ impl GatewayConfig {
             retry_count: 1,
         });
         
+        services.insert("observer".to_string(), ServiceConfig {
+            name: "observer-service".to_string(),
+            url: std::env::var("OBSERVER_SERVICE_URL")
+                .unwrap_or_else(|_| "http://observer-service:3004".to_string()),
+            health_check: "/health".to_string(),
+            timeout_ms: 10000,
+            retry_count: 2,
+        });
+        
         // Rate limits by tier
         let mut rate_limits = HashMap::new();
         rate_limits.insert("trial".to_string(), 10);      // 10 req/min
         rate_limits.insert("starter".to_string(), 60);    // 60 req/min
         rate_limits.insert("pro".to_string(), 300);       // 300 req/min
         rate_limits.insert("premium".to_string(), 1000);  // 1000 req/min
+        rate_limits.insert("observer".to_string(), 30);   // 30 req/min for observers
         
         Self {
             redis_url: std::env::var("REDIS_URL")
@@ -369,49 +379,6 @@ async fn logging_middleware(
 // Route Handlers
 // ========================================
 
-async fn proxy_request(
-    State(state): State<Arc<AppState>>,
-    Path(service): Path<String>,
-    mut request: Request,
-) -> Result<Response, StatusCode> {
-    // Get service configuration
-    let service_config = state.config.services
-        .get(&service)
-        .ok_or(StatusCode::NOT_FOUND)?;
-    
-    // Build target URL
-    let path = request.uri().path();
-    let query = request.uri().query().map(|q| format!("?{}", q)).unwrap_or_default();
-    let target_url = format!("{}{}{}", service_config.url, path, query);
-    
-    // Forward request
-    let uri = target_url.parse::<Uri>().map_err(|_| StatusCode::BAD_REQUEST)?;
-    
-    *request.uri_mut() = uri;
-    
-    // Execute with retry logic
-    let mut attempts = 0;
-    loop {
-        attempts += 1;
-        
-        match state.http_client.request(request.clone()).await {
-            Ok(response) => {
-                return Ok(response.into_response());
-            }
-            Err(e) => {
-                error!("Request to {} failed: {}", service, e);
-                
-                if attempts >= service_config.retry_count {
-                    return Err(StatusCode::BAD_GATEWAY);
-                }
-                
-                // Exponential backoff
-                tokio::time::sleep(tokio::time::Duration::from_millis(100 * (2_u64.pow(attempts)))).await;
-            }
-        }
-    }
-}
-
 async fn health_check(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let mut health_status = HashMap::new();
     
@@ -512,6 +479,72 @@ async fn handle_websocket(
 }
 
 // ========================================
+// Service-specific proxy handlers
+// ========================================
+
+async fn auth_proxy(State(state): State<Arc<AppState>>, request: Request) -> Result<Response, StatusCode> {
+    proxy_to_service(state, "auth", request).await
+}
+
+async fn scheduling_proxy(State(state): State<Arc<AppState>>, request: Request) -> Result<Response, StatusCode> {
+    proxy_to_service(state, "scheduling", request).await
+}
+
+async fn progress_proxy(State(state): State<Arc<AppState>>, request: Request) -> Result<Response, StatusCode> {
+    proxy_to_service(state, "progress", request).await
+}
+
+async fn observer_proxy(State(state): State<Arc<AppState>>, request: Request) -> Result<Response, StatusCode> {
+    proxy_to_service(state, "observer", request).await
+}
+
+async fn llm_proxy(State(state): State<Arc<AppState>>, request: Request) -> Result<Response, StatusCode> {
+    proxy_to_service(state, "llm", request).await
+}
+
+async fn proxy_to_service(
+    state: Arc<AppState>,
+    service_name: &str,
+    mut request: Request,
+) -> Result<Response, StatusCode> {
+    // Get service configuration
+    let service_config = state.config.services
+        .get(service_name)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    
+    // Build target URL
+    let path = request.uri().path();
+    let query = request.uri().query().map(|q| format!("?{}", q)).unwrap_or_default();
+    let target_url = format!("{}{}{}", service_config.url, path, query);
+    
+    // Forward request
+    let uri = target_url.parse::<Uri>().map_err(|_| StatusCode::BAD_REQUEST)?;
+    *request.uri_mut() = uri;
+    
+    // Execute with retry logic
+    let mut attempts = 0;
+    loop {
+        attempts += 1;
+        
+        match state.http_client.request(request.clone()).await {
+            Ok(response) => {
+                return Ok(response.into_response());
+            }
+            Err(e) => {
+                error!("Request to {} failed: {}", service_name, e);
+                
+                if attempts >= service_config.retry_count {
+                    return Err(StatusCode::SERVICE_UNAVAILABLE);
+                }
+                
+                // Exponential backoff
+                tokio::time::sleep(tokio::time::Duration::from_millis(100 * attempts as u64)).await;
+            }
+        }
+    }
+}
+
+// ========================================
 // Main Application
 // ========================================
 
@@ -547,9 +580,15 @@ async fn main() -> Result<()> {
         .route("/ws", get(websocket_handler))
         
         // Service proxies
-        .route("/auth/*path", any(proxy_request::<String>))
-        .route("/api/*path", any(proxy_request::<String>))
-        .route("/llm/*path", any(proxy_request::<String>))
+        .route("/auth/*path", any(auth_proxy))
+        .route("/api/session/*path", any(scheduling_proxy))
+        .route("/api/word/*path", any(scheduling_proxy))
+        .route("/api/journal/*path", any(scheduling_proxy))
+        .route("/api/progress/*path", any(progress_proxy))
+        .route("/api/garden/*path", any(progress_proxy))
+        .route("/api/invite/*path", any(observer_proxy))
+        .route("/api/observe/*path", any(observer_proxy))
+        .route("/llm/*path", any(llm_proxy))
         
         // Middleware layers
         .layer(middleware::from_fn_with_state(state.clone(), logging_middleware))

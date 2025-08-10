@@ -81,6 +81,18 @@ struct JWTClaims {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+struct ObserverClaims {
+    sub: String,        // observer_id
+    student_id: String, // student being observed
+    invitation_code: String,
+    permissions: Vec<String>,
+    role: String,       // teacher, friend, parent, tutor
+    exp: usize,
+    iat: usize,
+    iss: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct UserProfile {
     user_id: String,
     email: String,
@@ -1111,6 +1123,184 @@ async fn health_check() -> impl IntoResponse {
 }
 
 // ========================================
+// Observer Token Validation
+// ========================================
+
+#[derive(Debug, Deserialize)]
+struct ValidateObserverRequest {
+    token: String,
+}
+
+#[derive(Debug, Serialize)]
+struct ValidateObserverResponse {
+    valid: bool,
+    observer_id: Option<String>,
+    student_id: Option<String>,
+    permissions: Vec<String>,
+    role: Option<String>,
+    expires_at: Option<i64>,
+}
+
+async fn validate_observer_token(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<ValidateObserverRequest>,
+) -> Result<impl IntoResponse, StatusCode> {
+    // Validate observer token
+    let validation = Validation::default();
+    
+    match decode::<ObserverClaims>(
+        &req.token,
+        &DecodingKey::from_secret(state.jwt_secret.as_bytes()),
+        &validation,
+    ) {
+        Ok(token_data) => {
+            let claims = token_data.claims;
+            
+            // Check if token is expired
+            let now = Utc::now().timestamp() as usize;
+            if claims.exp < now {
+                return Ok(Json(ValidateObserverResponse {
+                    valid: false,
+                    observer_id: None,
+                    student_id: None,
+                    permissions: vec![],
+                    role: None,
+                    expires_at: None,
+                }));
+            }
+            
+            Ok(Json(ValidateObserverResponse {
+                valid: true,
+                observer_id: Some(claims.sub),
+                student_id: Some(claims.student_id),
+                permissions: claims.permissions,
+                role: Some(claims.role),
+                expires_at: Some(claims.exp as i64),
+            }))
+        }
+        Err(_) => {
+            Ok(Json(ValidateObserverResponse {
+                valid: false,
+                observer_id: None,
+                student_id: None,
+                permissions: vec![],
+                role: None,
+                expires_at: None,
+            }))
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ConvertObserverRequest {
+    observer_token: String,
+    email: String,
+    password: String,
+    name: String,
+}
+
+async fn convert_observer_to_user(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<ConvertObserverRequest>,
+) -> Result<impl IntoResponse, StatusCode> {
+    // Validate observer token first
+    let validation = Validation::default();
+    let token_data = decode::<ObserverClaims>(
+        &req.observer_token,
+        &DecodingKey::from_secret(state.jwt_secret.as_bytes()),
+        &validation,
+    ).map_err(|_| StatusCode::UNAUTHORIZED)?;
+    
+    let observer_claims = token_data.claims;
+    
+    // Create new user account
+    let user_id = Uuid::new_v4().to_string();
+    
+    // Store in DynamoDB
+    let item = vec![
+        ("PK".to_string(), AttributeValue::S(format!("USER#{}", user_id))),
+        ("SK".to_string(), AttributeValue::S("PROFILE".to_string())),
+        ("user_id".to_string(), AttributeValue::S(user_id.clone())),
+        ("email".to_string(), AttributeValue::S(req.email.clone())),
+        ("name".to_string(), AttributeValue::S(req.name.clone())),
+        ("subscription_tier".to_string(), AttributeValue::S("starter".to_string())),
+        ("source_languages".to_string(), AttributeValue::S(serde_json::to_string(&vec!["en"]).unwrap())),
+        ("observer_history".to_string(), AttributeValue::S(serde_json::json!({
+            "student_id": observer_claims.student_id,
+            "role": observer_claims.role,
+            "converted_at": Utc::now().to_rfc3339(),
+        }).to_string())),
+        ("created_at".to_string(), AttributeValue::S(Utc::now().to_rfc3339())),
+        ("updated_at".to_string(), AttributeValue::S(Utc::now().to_rfc3339())),
+    ];
+    
+    state.dynamodb
+        .put_item()
+        .table_name("TaiwanMandarinUsers")
+        .set_item(Some(item.into_iter().collect()))
+        .send()
+        .await
+        .map_err(|e| {
+            error!("Failed to create user from observer: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    
+    // Create JWT tokens for new user
+    let access_token = state.create_jwt(&user_id, &req.email, "starter").map_err(|e| {
+        error!("Failed to create JWT: {}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+    
+    let refresh_token = state.create_refresh_token(&user_id).map_err(|e| {
+        error!("Failed to create refresh token: {}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+    
+    Ok(Json(AuthResponse {
+        access_token,
+        refresh_token,
+        expires_in: 3600,
+        user_id,
+        email: req.email,
+        subscription_tier: "starter".to_string(),
+        nats_credentials: None,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+struct CheckObserverPermissionsRequest {
+    token: String,
+    required_permission: String,
+}
+
+#[derive(Debug, Serialize)]
+struct CheckObserverPermissionsResponse {
+    has_permission: bool,
+    all_permissions: Vec<String>,
+}
+
+async fn check_observer_permissions(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<CheckObserverPermissionsRequest>,
+) -> Result<impl IntoResponse, StatusCode> {
+    // Validate observer token
+    let validation = Validation::default();
+    let token_data = decode::<ObserverClaims>(
+        &req.token,
+        &DecodingKey::from_secret(state.jwt_secret.as_bytes()),
+        &validation,
+    ).map_err(|_| StatusCode::UNAUTHORIZED)?;
+    
+    let claims = token_data.claims;
+    let has_permission = claims.permissions.contains(&req.required_permission);
+    
+    Ok(Json(CheckObserverPermissionsResponse {
+        has_permission,
+        all_permissions: claims.permissions,
+    }))
+}
+
+// ========================================
 // Main Application
 // ========================================
 
@@ -1144,6 +1334,9 @@ async fn main() -> Result<()> {
         .route("/auth/account", delete(delete_account_handler))
         .route("/auth/trial/start", post(start_trial_handler))
         .route("/auth/trial/convert", post(convert_trial_handler))
+        .route("/auth/observer/validate", post(validate_observer_token))
+        .route("/auth/observer/convert", post(convert_observer_to_user))
+        .route("/auth/observer/permissions", post(check_observer_permissions))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
