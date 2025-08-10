@@ -1,0 +1,86 @@
+graph TD
+    Start([User Browses App Store]) --> Search[Search/Browse<br/>Education Category]
+    
+    Search --> Listing[App Store Listing<br/>Taiwan Mandarin Garden]
+    Listing --> Reviews[Read Reviews<br/>4.8★ Rating]
+    
+    Reviews --> Download{User Action}
+    Download -->|Get| Installing[Download & Install<br/>Check Compatibility]
+    Download -->|Back| Search
+    
+    Installing --> FirstLaunch[First Launch<br/>Welcome Screen]
+    FirstLaunch --> Permissions[Request Permissions<br/>Microphone Required]
+    
+    Permissions --> PermCheck{Granted?}
+    PermCheck -->|No| PermError[Cannot Continue<br/>Mic Required]
+    PermCheck -->|Yes| TrialStart[Start Trial Experience]
+    
+    TrialStart --> TrialWord[Present: 你好<br/>With Haptic Feedback]
+    TrialWord --> VoiceInput[User Holds to Speak<br/>Real-time Analysis]
+    
+    VoiceInput --> Accuracy{Check Accuracy}
+    Accuracy -->|< 70%| TrialFeedback[Visual + Haptic<br/>Feedback]
+    Accuracy -->|>= 70%| TrialSuccess[Success!<br/>ProMotion Animation]
+    
+    TrialFeedback --> VoiceInput
+    TrialSuccess --> NextTrial{More Trial Words?}
+    
+    NextTrial -->|Yes| TrialWord
+    NextTrial -->|No| TrialComplete[Trial Complete<br/>Show Results]
+    
+    TrialComplete --> RegPrompt[Create Account<br/>To Save Progress]
+    
+    RegPrompt --> AuthChoice{Auth Method}
+    AuthChoice -->|Sign in with Apple| AppleAuth[Native Apple Sign In<br/>Biometric Setup]
+    AuthChoice -->|Email| EmailReg[Email Registration<br/>In-App Form]
+    AuthChoice -->|Skip| GuestMode[Continue as Guest<br/>Limited Features]
+    
+    AppleAuth --> Onboarding[Personalization<br/>Interests Selection]
+    EmailReg --> Onboarding
+    
+    Onboarding --> Schedule[Set Learning Schedule<br/>Notification Times]
+    Schedule --> FirstRealSession[First Full Session<br/>10 Personalized Words]
+    
+    FirstRealSession --> PracticeFull[Full Practice Mode<br/>With Progress Tracking]
+    PracticeFull --> GameMode[Voice Snake Game<br/>120fps ProMotion]
+    
+    GameMode --> PronounceTarget[Show Target Word<br/>好吃]
+    PronounceTarget --> GameVoice[Voice Controls Snake<br/>Speed = Accuracy]
+    
+    GameVoice --> GameAccuracy{Accuracy Level}
+    GameAccuracy -->|0-60%| NoMove[Snake Struggles<br/>No Movement]
+    GameAccuracy -->|60-80%| SlowMove[Slow Movement]
+    GameAccuracy -->|80-95%| NormalMove[Normal Speed]
+    GameAccuracy -->|95-100%| BoostMove[Boost + Particles]
+    
+    NoMove --> NextGameWord[Next Word Target]
+    SlowMove --> NextGameWord
+    NormalMove --> NextGameWord
+    BoostMove --> NextGameWord
+    
+    NextGameWord --> GameEnd{Session Complete?}
+    GameEnd -->|No| PronounceTarget
+    GameEnd -->|Yes| SessionStats[Session Summary<br/>XP + Flowers Earned]
+    
+    SessionStats --> Garden[3D Garden View<br/>M1+ Optimized]
+    Garden --> TreeGrowth[Tree Grows<br/>New Branch Animation]
+    TreeGrowth --> FlowerSpawn[Flowers Spawn<br/>50,000 Particles]
+    
+    FlowerSpawn --> StatsOverlay[Statistics HUD<br/>Progress Metrics]
+    StatsOverlay --> PostSession{User Action}
+    
+    PostSession -->|Continue| NextScheduled[Next Session<br/>In 3 Hours]
+    PostSession -->|Share| ShareProgress[Share to Social]
+    PostSession -->|Dashboard| WebLink[Open Web Dashboard]
+    
+    WebLink --> GenerateToken[Generate Web Token<br/>For Continuity]
+    GenerateToken --> WebBrowser[Continue in Browser]
+    
+    style Start fill:#e3f2fd
+    style TrialStart fill:#fff8e1
+    style TrialSuccess fill:#e8f5e9
+    style AppleAuth fill:#f3e5f5
+    style GameMode fill:#fff3e0
+    style BoostMove fill:#ffeb3b
+    style Garden fill:#c5e1a5
+    style TreeGrowth fill:#8bc34a

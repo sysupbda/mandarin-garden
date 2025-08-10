@@ -1,0 +1,48 @@
+[package]
+name = "progress-service"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Core
+anyhow = "1.0"
+tokio = { version = "1.40", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+dotenvy = "0.15"
+
+# Web framework
+axum = { version = "0.7", features = ["macros", "ws"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+
+# WebSocket for real-time updates
+tokio-tungstenite = "0.24"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_dynamo = { version = "4.2", features = ["aws-sdk-dynamodb+1"] }
+
+# AWS SDK
+aws-config = "1.5"
+aws-sdk-dynamodb = "1.50"
+aws-sdk-s3 = "1.50"
+
+# NATS
+async-nats = "0.37"
+
+# Audio processing
+hound = "3.5"
+rubato = "0.16"
+
+# Utilities
+uuid = { version = "1.11", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+
+# JWT validation
+jsonwebtoken = "9.3"
+
+# Statistics
+statrs = "0.17"

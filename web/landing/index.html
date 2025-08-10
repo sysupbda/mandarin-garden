@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Learn Taiwan Mandarin through voice-controlled games. Designed for ADHD learners with 5-minute sessions, 3D progress visualization, and authentic Taiwan pronunciation.">
+    <meta name="keywords" content="Taiwan Mandarin, Chinese learning, ADHD language learning, voice control, pronunciation practice">
+    
+    <title>Taiwan Mandarin Garden - Learn Through Voice-Controlled Games</title>
+    
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    
+    <!-- Open Graph -->
+    <meta property="og:title" content="Taiwan Mandarin Garden">
+    <meta property="og:description" content="Learn Taiwan Mandarin through voice-controlled games">
+    <meta property="og:image" content="/og-image.png">
+    <meta property="og:url" content="https://taiwan-mandarin.com">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <nav class="nav container">
+            <div class="nav-logo">
+                <span class="logo-emoji">🌸</span>
+                <span class="logo-text">Taiwan Mandarin Garden</span>
+            </div>
+            <div class="nav-links">
+                <a href="#features">Features</a>
+                <a href="#how-it-works">How It Works</a>
+                <a href="#pricing">Pricing</a>
+                <a href="/login" class="nav-login">Sign In</a>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-content">
+                <h1 class="hero-title">
+                    Learn Mandarin Through<br>
+                    <span class="gradient-text">Voice-Controlled Games</span>
+                </h1>
+                <p class="hero-subtitle">
+                    Designed specifically for ADHD learners. Master Taiwan Mandarin pronunciation
+                    with 5-minute micro-sessions and watch your progress grow in a beautiful 3D garden.
+                </p>
+                <div class="hero-cta">
+                    <button class="btn btn-primary btn-large" id="try-now-btn">
+                        Try Now - No Login Required
+                    </button>
+                    <a href="https://apps.apple.com/app/taiwan-mandarin-garden" class="btn btn-secondary btn-large">
+                        <svg class="btn-icon" viewBox="0 0 24 24" width="20" height="20">
+                            <path d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.09997 22C7.78997 22.05 6.79997 20.68 5.95997 19.47C4.24997 17 2.93997 12.45 4.69997 9.39C5.56997 7.87 7.12997 6.91 8.81997 6.88C10.1 6.86 11.32 7.75 12.11 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z"/>
+                        </svg>
+                        Download for iPad
+                    </a>
+                </div>
+                <div class="hero-features">
+                    <div class="hero-feature">
+                        <span class="hero-feature-emoji">🎮</span>
+                        <span>Voice-controlled gameplay</span>
+                    </div>
+                    <div class="hero-feature">
+                        <span class="hero-feature-emoji">🌳</span>
+                        <span>3D progress visualization</span>
+                    </div>
+                    <div class="hero-feature">
+                        <span class="hero-feature-emoji">🇹🇼</span>
+                        <span>Authentic Taiwan accent</span>
+                    </div>
+                    <div class="hero-feature">
+                        <span class="hero-feature-emoji">⚡</span>
+                        <span>5-minute micro-sessions</span>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-image">
+                <div class="hero-preview">
+                    <img src="/images/garden-preview.png" alt="3D Garden Visualization">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Trial Experience (Hidden by default) -->
+    <section class="trial-section hidden" id="trial-section">
+        <div class="container">
+            <div class="trial-container">
+                <div class="trial-header">
+                    <h2>Let's try your first word!</h2>
+                    <button class="trial-close" id="trial-close">✕</button>
+                </div>
+                
+                <div class="trial-word" id="trial-word">
+                    <div class="word-display">
+                        <div class="word-chinese">你好</div>
+                        <div class="word-bopomofo">ㄋㄧˇ ㄏㄠˇ</div>
+                        <div class="word-pinyin">nǐ hǎo</div>
+                        <div class="word-english">Hello</div>
+                    </div>
+                    
+                    <button class="audio-btn" id="play-audio">
+                        <svg viewBox="0 0 24 24" width="32" height="32">
+                            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                        </svg>
+                        <span>Listen</span>
+                    </button>
+                </div>
+                
+                <div class="trial-practice">
+                    <div class="waveform-container" id="waveform">
+                        <canvas id="waveform-canvas"></canvas>
+                    </div>
+                    
+                    <button class="record-btn" id="record-btn">
+                        <svg viewBox="0 0 24 24" width="24" height="24">
+                            <path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/>
+                        </svg>
+                        <span>Hold to Practice</span>
+                    </button>
+                    
+                    <div class="accuracy-display hidden" id="accuracy-display">
+                        <div class="accuracy-bar">
+                            <div class="accuracy-fill" id="accuracy-fill"></div>
+                        </div>
+                        <div class="accuracy-text">
+                            <span id="accuracy-percent">0%</span>
+                            <span id="accuracy-feedback"></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="trial-progress">
+                    <div class="progress-dots">
+                        <span class="dot active"></span>
+                        <span class="dot"></span>
+                        <span class="dot"></span>
+                        <span class="dot"></span>
+                        <span class="dot"></span>
+                    </div>
+                    <button class="btn btn-primary hidden" id="next-word-btn">Next Word →</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="features" id="features">
+        <div class="container">
+            <h2 class="section-title">Designed for Your Learning Style</h2>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🎯</div>
+                    <h3>ADHD-Optimized</h3>
+                    <p>Short 5-minute sessions, immediate feedback, and gamification keep you engaged without overwhelming.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🗣️</div>
+                    <h3>Voice-First Learning</h3>
+                    <p>Control games entirely through pronunciation. Your accuracy directly drives character movement.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🌸</div>
+                    <h3>Taiwan Accent Focus</h3>
+                    <p>Learn authentic Taiwanese Mandarin pronunciation with region-specific vocabulary and expressions.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🌳</div>
+                    <h3>Visual Progress</h3>
+                    <p>Watch your garden grow with every session. Trees expand, flowers bloom, creating a living record of achievement.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔄</div>
+                    <h3>Smart Repetition</h3>
+                    <p>AI-powered spaced repetition ensures you review words at optimal intervals for long-term retention.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📱</div>
+                    <h3>Cross-Platform Sync</h3>
+                    <p>Start on web, continue on iPad. Your progress syncs seamlessly across all devices.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="how-it-works" id="how-it-works">
+        <div class="container">
+            <h2 class="section-title">How It Works</h2>
+            <div class="steps">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <h3>Listen & Learn</h3>
+                    <p>Hear authentic Taiwan pronunciation with visual tone guides</p>
+                </div>
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <h3>Practice Speaking</h3>
+                    <p>Hold to speak and get instant accuracy feedback</p>
+                </div>
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <h3>Play Voice Games</h3>
+                    <p>Your pronunciation controls the game - better accuracy, faster movement</p>
+                </div>
+                <div class="step">
+                    <div class="step-number">4</div>
+                    <h3>Grow Your Garden</h3>
+                    <p>Every word learned adds to your beautiful 3D garden</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section class="pricing" id="pricing">
+        <div class="container">
+            <h2 class="section-title">Choose Your Learning Journey</h2>
+            <div class="pricing-grid">
+                <div class="pricing-card">
+                    <h3 class="pricing-tier">Starter</h3>
+                    <div class="pricing-price">
+                        <span class="currency">$</span>
+                        <span class="amount">9.99</span>
+                        <span class="period">/month</span>
+                    </div>
+                    <ul class="pricing-features">
+                        <li>✓ 10,000 tokens/month</li>
+                        <li>✓ Basic pronunciation analysis</li>
+                        <li>✓ 1 device sync</li>
+                        <li>✓ Email support</li>
+                        <li>✓ Core vocabulary (1000 words)</li>
+                    </ul>
+                    <button class="btn btn-secondary">Start Free Trial</button>
+                </div>
+                
+                <div class="pricing-card featured">
+                    <div class="pricing-badge">Most Popular</div>
+                    <h3 class="pricing-tier">Pro</h3>
+                    <div class="pricing-price">
+                        <span class="currency">$</span>
+                        <span class="amount">19.99</span>
+                        <span class="period">/month</span>
+                    </div>
+                    <ul class="pricing-features">
+                        <li>✓ 50,000 tokens/month</li>
+                        <li>✓ Advanced pronunciation AI</li>
+                        <li>✓ 5 device sync</li>
+                        <li>✓ Priority support</li>
+                        <li>✓ Full vocabulary (5000+ words)</li>
+                        <li>✓ Custom learning paths</li>
+                    </ul>
+                    <button class="btn btn-primary">Start Free Trial</button>
+                </div>
+                
+                <div class="pricing-card">
+                    <h3 class="pricing-tier">Premium</h3>
+                    <div class="pricing-price">
+                        <span class="currency">$</span>
+                        <span class="amount">39.99</span>
+                        <span class="period">/month</span>
+                    </div>
+                    <ul class="pricing-features">
+                        <li>✓ Unlimited tokens</li>
+                        <li>✓ Premium AI features</li>
+                        <li>✓ Unlimited devices</li>
+                        <li>✓ 24/7 phone support</li>
+                        <li>✓ Personal AI coach</li>
+                        <li>✓ Early access to features</li>
+                    </ul>
+                    <button class="btn btn-secondary">Start Free Trial</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>Product</h4>
+                    <a href="#features">Features</a>
+                    <a href="#pricing">Pricing</a>
+                    <a href="/download">Download</a>
+                    <a href="/updates">Updates</a>
+                </div>
+                <div class="footer-section">
+                    <h4>Company</h4>
+                    <a href="/about">About</a>
+                    <a href="/blog">Blog</a>
+                    <a href="/careers">Careers</a>
+                    <a href="/press">Press</a>
+                </div>
+                <div class="footer-section">
+                    <h4>Support</h4>
+                    <a href="/help">Help Center</a>
+                    <a href="/contact">Contact</a>
+                    <a href="/community">Community</a>
+                    <a href="/feedback">Feedback</a>
+                </div>
+                <div class="footer-section">
+                    <h4>Legal</h4>
+                    <a href="/privacy">Privacy Policy</a>
+                    <a href="/terms">Terms of Service</a>
+                    <a href="/cookies">Cookie Policy</a>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>© 2024 Taiwan Mandarin Garden. All rights reserved.</p>
+                <div class="social-links">
+                    <a href="https://twitter.com/mandaringarden" aria-label="Twitter">𝕏</a>
+                    <a href="https://facebook.com/mandaringarden" aria-label="Facebook">f</a>
+                    <a href="https://instagram.com/mandaringarden" aria-label="Instagram">📷</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Trial Complete Modal -->
+    <div class="modal hidden" id="trial-complete-modal">
+        <div class="modal-content">
+            <h2>Excellent Progress! 🎉</h2>
+            <div class="trial-stats">
+                <div class="stat">
+                    <span class="stat-value">5</span>
+                    <span class="stat-label">Words Learned</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value" id="avg-accuracy">78%</span>
+                    <span class="stat-label">Average Accuracy</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value" id="best-word">你好</span>
+                    <span class="stat-label">Best Pronunciation</span>
+                </div>
+            </div>
+            <p>Create a free account to:</p>
+            <ul class="benefits-list">
+                <li>✓ Save your progress forever</li>
+                <li>✓ Unlock voice-controlled games</li>
+                <li>✓ Grow your personal 3D garden</li>
+                <li>✓ Access 5000+ words</li>
+            </ul>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="window.location.href='/register'">Sign Up Free</button>
+                <button class="btn btn-secondary" onclick="window.location.href='/login'">I Have an Account</button>
+                <button class="btn-text" id="skip-registration">Maybe Later</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="trial.js"></script>
+</body>
+</html>

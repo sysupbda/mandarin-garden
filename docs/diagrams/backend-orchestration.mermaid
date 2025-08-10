@@ -1,0 +1,105 @@
+sequenceDiagram
+    participant User as User (iOS/Web)
+    participant Auth as Auth Service
+    participant Schedule as Scheduling Service
+    participant LLM as LLM Service
+    participant Progress as Progress Service
+    participant NATS as NATS Cluster
+    participant DB as DynamoDB
+    participant Cache as Redis Cache
+
+    %% Registration and Personalization Flow
+    User->>Auth: Register/Login
+    Auth->>DB: Create/Get User Profile
+    Auth->>NATS: Provision User Account
+    Auth-->>User: JWT + NATS Credentials
+    
+    User->>Auth: Submit Journal/Interests
+    Auth->>LLM: Analyze Journal Entry
+    LLM->>LLM: Extract Vocabulary Needs
+    LLM-->>Auth: Personalized Word List
+    Auth->>DB: Store User Interests
+    Auth->>Schedule: Queue Personalized Words
+    
+    %% Session Generation Flow
+    User->>Schedule: Request Next Session
+    Schedule->>DB: Get User History
+    Schedule->>Cache: Check Cached Session
+    
+    alt Cache Miss
+        Schedule->>Schedule: Calculate Due Words (SM-2)
+        Schedule->>DB: Get Interest-Based Words
+        Schedule->>Schedule: Mix 70% Review + 30% New
+        Schedule->>Cache: Cache Generated Session
+    end
+    
+    Schedule-->>User: Session Words + Audio URLs
+    
+    %% Learning Session Flow
+    User->>User: Practice Word
+    User->>Progress: Send Pronunciation Audio
+    Progress->>Progress: Analyze Accuracy
+    Progress-->>User: Accuracy Score + Feedback
+    
+    User->>NATS: Publish learning.word.attempted
+    NATS->>DB: Store via Bridge Service
+    
+    loop For Each Word
+        User->>Progress: Complete Word
+        Progress->>NATS: Publish word.completed event
+        NATS->>DB: Update Word Statistics
+        Progress->>Progress: Calculate XP/Flowers
+    end
+    
+    %% Game Integration Flow
+    User->>User: Start Voice Game
+    loop Game Loop
+        User->>User: Pronounce Target Word
+        User->>Progress: Stream Audio
+        Progress->>Progress: Real-time Analysis
+        Progress-->>User: Accuracy → Movement Speed
+        User->>NATS: Publish game.score event
+    end
+    
+    %% Session Completion Flow
+    User->>Progress: Complete Session
+    Progress->>Progress: Calculate Metrics
+    Progress->>Progress: Generate Tree Growth
+    Progress->>DB: Store Session Summary
+    Progress->>NATS: Publish session.completed
+    
+    NATS->>Schedule: Trigger Next Session Prep
+    Schedule->>Schedule: Adjust Difficulty
+    Schedule->>DB: Update Scheduling Parameters
+    
+    Progress-->>User: Session Stats + Garden Update
+    
+    %% Offline Sync Flow
+    Note over User: Device Goes Offline
+    User->>User: Local NATS Leaf Node
+    User->>User: Queue Events Locally
+    
+    Note over User: Device Reconnects
+    User->>NATS: Sync Queued Events
+    NATS->>DB: Batch Write Events
+    NATS-->>User: Sync Confirmation
+    
+    %% Cross-Device Sync
+    User->>Auth: Request Handoff Token
+    Auth->>Cache: Store Handoff State
+    Auth-->>User: QR Code/Deep Link
+    
+    Note over User: Switch to Other Device
+    User->>Auth: Redeem Handoff Token
+    Auth->>Cache: Retrieve State
+    Auth->>NATS: Get Latest Progress
+    Auth-->>User: Restored Session
+
+    %% Background Processing
+    rect rgb(240, 240, 240)
+        Note over Schedule,DB: Background Jobs
+        Schedule->>DB: Pre-generate Sessions
+        Schedule->>Cache: Warm Cache
+        Progress->>DB: Aggregate Analytics
+        Progress->>NATS: Publish daily.summary
+    end

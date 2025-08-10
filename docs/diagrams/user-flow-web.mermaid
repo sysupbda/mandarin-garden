@@ -1,0 +1,60 @@
+graph TD
+    Start([User Discovers Website]) --> Landing[Landing Page<br/>taiwan-mandarin.com]
+    
+    Landing --> TrialCTA{User Action}
+    TrialCTA -->|Try Now| Trial[Instant Trial Mode<br/>No Registration]
+    TrialCTA -->|Download iOS| AppStore[Redirect to App Store]
+    TrialCTA -->|Learn More| Features[View Features]
+    
+    Trial --> WordPresent[Present Word: 你好<br/>Audio + Visual Guide]
+    WordPresent --> FirstAttempt[User Attempts Pronunciation]
+    FirstAttempt --> Feedback{Accuracy Check}
+    
+    Feedback -->|< 70%| Retry[Show Feedback<br/>Tone Guidance]
+    Feedback -->|>= 70%| Success[Success Animation<br/>Next Word]
+    Retry --> FirstAttempt
+    
+    Success --> MoreWords{More Trial Words?}
+    MoreWords -->|Yes| WordPresent
+    MoreWords -->|No<br/>5 words done| Complete[Trial Complete Screen]
+    
+    Complete --> RegPrompt[Registration Prompt<br/>Show Benefits]
+    RegPrompt --> RegChoice{User Decision}
+    
+    RegChoice -->|Sign Up| RegForm[Registration Form<br/>Email + Password]
+    RegChoice -->|Skip| LimitedMode[Continue Limited Mode]
+    RegChoice -->|Sign In| LoginForm[Login Form]
+    
+    RegForm --> Personalize[Personalization<br/>Languages + Interests]
+    LoginForm --> Dashboard[User Dashboard]
+    
+    Personalize --> Journal{Journal Entry?}
+    Journal -->|Yes| JournalInput[User Writes About Goals]
+    Journal -->|No| SelectInterests[Select Interest Tags]
+    
+    JournalInput --> LLMAnalysis[LLM Analyzes Entry<br/>Extract Vocabulary Needs]
+    SelectInterests --> LLMAnalysis
+    
+    LLMAnalysis --> FirstSession[First Learning Session<br/>Personalized Words]
+    
+    FirstSession --> Practice[Practice Loop<br/>10 Words]
+    Practice --> VoiceGame[Voice-Controlled Game<br/>Snake/Pacman]
+    
+    VoiceGame --> SessionEnd[Session Complete<br/>Show Stats]
+    SessionEnd --> Garden3D[View 3D Garden<br/>Tree Growth + Flowers]
+    
+    Garden3D --> NextAction{User Action}
+    NextAction -->|Continue| NextSession[Schedule Next Session]
+    NextAction -->|Download App| AppDownload[iOS App Download]
+    NextAction -->|Share| Social[Share Progress]
+    
+    AppDownload --> HandoffQR[Generate QR Code<br/>for Credential Transfer]
+    HandoffQR --> iOSApp[Continue on iOS]
+    
+    style Start fill:#e1f5fe
+    style Trial fill:#fff3e0
+    style Success fill:#c8e6c9
+    style RegForm fill:#f3e5f5
+    style FirstSession fill:#fff9c4
+    style Garden3D fill:#c5e1a5
+    style iOSApp fill:#bbdefb
