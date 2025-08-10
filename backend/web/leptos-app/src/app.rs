@@ -4,6 +4,8 @@ use leptos_meta::*;
 use crate::components::*;
 use crate::trial::TrialMode;
 use crate::state::AppState;
+use crate::observer::ObserverPortal;
+use crate::invite::InviteManager;
 
 #[component]
 pub fn App() -> impl IntoView {
@@ -25,6 +27,7 @@ pub fn App() -> impl IntoView {
                 <Route path="/dashboard" view=DashboardPage/>
                 <Route path="/practice" view=PracticePage/>
                 <Route path="/garden" view=GardenPage/>
+                <Route path="/observe/:invitation_code" view=ObserverPortal/>
             </Routes>
         </Router>
     }
@@ -166,7 +169,14 @@ fn DashboardPage() -> impl IntoView {
             <Navigation/>
             <main class="max-w-7xl mx-auto px-4 py-8">
                 <h1 class="text-3xl font-bold mb-8">"Your Learning Dashboard"</h1>
-                <DashboardStats/>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                        <DashboardStats/>
+                    </div>
+                    <div>
+                        <InviteManager/>
+                    </div>
+                </div>
             </main>
         </div>
     }

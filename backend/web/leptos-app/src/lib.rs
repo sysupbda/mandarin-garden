@@ -4,6 +4,8 @@ pub mod audio;
 pub mod api;
 pub mod state;
 pub mod trial;
+pub mod observer;
+pub mod invite;
 
 use leptos::*;
 use wasm_bindgen::prelude::*;
