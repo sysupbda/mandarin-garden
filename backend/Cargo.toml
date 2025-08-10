@@ -1,7 +1,6 @@
 [workspace]
 members = [
     "proto",
-    "services/nats-bridge",
     "services/llm-proxy", 
     "services/auth-service",
     "services/api-gateway",
@@ -32,8 +31,8 @@ tower = "0.4"
 tower-http = { version = "0.5", features = ["cors", "trace"] }
 hyper = "1.0"
 
-# NATS
-async-nats = "0.35"
+# NATS - Removed, using DynamoDB directly
+# async-nats = "0.35"
 
 # AWS SDK
 aws-config = "1.5"

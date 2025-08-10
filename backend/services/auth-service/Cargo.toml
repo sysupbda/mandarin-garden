@@ -35,8 +35,8 @@ aws-sdk-secretsmanager = "1.50"
 # JWT
 jsonwebtoken = "9.3"
 
-# NATS
-async-nats = "0.37"
+# NATS - Removed, using DynamoDB directly
+# async-nats = "0.37"
 
 # HTTP Client
 reqwest = { version = "0.12", features = ["json"] }

@@ -56,16 +56,7 @@ struct AuthResponse {
     user_id: String,
     email: String,
     subscription_tier: String,
-    nats_credentials: Option<NATSCredentials>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct NATSCredentials {
-    url: String,
-    user: String,
-    password: String,
-    jwt: String,
-    account: String,
+    // Removed NATS credentials - using DynamoDB directly
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -113,22 +104,7 @@ struct DeviceInfo {
     platform: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct NATSAccountConfig {
-    account_id: String,
-    user_id: String,
-    max_connections: u32,
-    max_subscriptions: u32,
-    max_payload_size: u64,
-    max_storage: u64,
-    subjects: SubjectPermissions,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct SubjectPermissions {
-    publish: Vec<String>,
-    subscribe: Vec<String>,
-}
+// Removed NATS account configuration - using DynamoDB directly
 
 // ========================================
 // Application State
@@ -139,9 +115,7 @@ struct AppState {
     cognito: CognitoClient,
     dynamodb: DynamoClient,
     secrets: SecretsClient,
-    nats_client: async_nats::Client,
     jwt_secret: String,
-    nats_url: String,
     user_pool_id: String,
     client_id: String,
     client_secret: String,

@@ -1,5 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as codebuild from 'aws-cdk-lib/aws-codebuild';
 import * as codepipeline from 'aws-cdk-lib/aws-codepipeline';
 import * as codepipeline_actions from 'aws-cdk-lib/aws-codepipeline-actions';
@@ -76,24 +77,55 @@ export class TaiwanMandarinStack extends cdk.Stack {
       }
     });
 
-    const natsCredentials = new secretsmanager.Secret(this, 'NATSCredentials', {
-      secretName: 'taiwan-mandarin/nats-credentials',
-      description: 'NATS cluster connection credentials',
-      generateSecretString: {
-        secretStringTemplate: JSON.stringify({
-          url: 'nats://localhost:4222',
-          user: 'REPLACE_ME',
-          password: 'REPLACE_ME',
-          jwt: 'REPLACE_ME'
-        }),
-        generateStringKey: 'temp'
-      }
-    });
+    // Removed NATS credentials - using DynamoDB directly
 
     // GitHub Token (stored in Secrets Manager)
     const githubToken = new secretsmanager.Secret(this, 'GitHubToken', {
       secretName: 'taiwan-mandarin/github-token',
       description: 'GitHub personal access token for private repo access'
+    });
+
+    // Create DynamoDB tables for direct iOS access
+    const learningEventsTable = new dynamodb.Table(this, 'LearningEventsTable', {
+      tableName: 'TaiwanMandarinLearningEvents',
+      partitionKey: { name: 'PK', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'SK', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'ttl',
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    const progressTable = new dynamodb.Table(this, 'ProgressTable', {
+      tableName: 'TaiwanMandarinProgress',
+      partitionKey: { name: 'PK', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'SK', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    const scheduleTable = new dynamodb.Table(this, 'ScheduleTable', {
+      tableName: 'TaiwanMandarinSchedule',
+      partitionKey: { name: 'PK', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'SK', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    const contentTable = new dynamodb.Table(this, 'ContentTable', {
+      tableName: 'TaiwanMandarinContent',
+      partitionKey: { name: 'PK', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'SK', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'ttl',
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    const gameScoresTable = new dynamodb.Table(this, 'GameScoresTable', {
+      tableName: 'TaiwanMandarinGameScores',
+      partitionKey: { name: 'PK', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'SK', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
     // CodeBuild Project for iOS builds

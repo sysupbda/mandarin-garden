@@ -10,7 +10,7 @@ This is a comprehensive Taiwan Mandarin learning system designed for an ADHD lea
 
 ### Service Integration Map
 ```
-PRD-001 (NATS Persistence) ← → All Services (Data Layer)
+DynamoDB (Cloud Persistence) ← → All Services (Data Layer)
 PRD-002 (Audio Playback) ← → PRD-003 (Pronunciation Analysis)
 PRD-004 (Scheduling) ← → PRD-005 (Content Input)
 PRD-006 (Voice Games) ← → PRD-007 (3D Visualization)
@@ -18,11 +18,11 @@ PRD-006 (Voice Games) ← → PRD-007 (3D Visualization)
 
 ### Core Services
 
-#### PRD-001: NATS Leaf Node Integration
-- **Purpose**: Offline-first data persistence with cloud sync
-- **Key Components**: JetStream, message schemas, sync protocol
-- **Integration**: Publishes all learning events, pronunciation metrics
-- **Performance**: < 1ms local publish, < 5s sync on reconnection
+#### DynamoDB Cloud Integration
+- **Purpose**: Cloud-first data persistence with direct access
+- **Key Components**: DynamoDB tables, AWS SDK, IAM policies
+- **Integration**: Direct writes for all learning events, pronunciation metrics
+- **Performance**: < 100ms write latency, immediate consistency
 
 #### PRD-002: Taiwan Mandarin Audio Service
 - **Purpose**: Generate authentic Taiwan-accented speech
@@ -40,7 +40,7 @@ PRD-006 (Voice Games) ← → PRD-007 (3D Visualization)
 - **Purpose**: ADHD-optimized spaced repetition
 - **Key Components**: Modified SM-2, HSK frequency weighting, micro-sessions
 - **ADHD Features**: 5-15 minute sessions, attention curve adaptation
-- **Sync**: Cross-device via NATS within 2 seconds
+- **Sync**: Cross-device via DynamoDB with immediate consistency
 
 #### PRD-005: Content Input System
 - **Purpose**: Multi-modal content acquisition
@@ -75,7 +75,7 @@ PRD-006 (Voice Games) ← → PRD-007 (3D Visualization)
 - **No Manual Input**: Voice accuracy directly drives character movement
 - **3D Visual Feedback**: Real-time tree growth, flower spawning
 - **Multi-Modal Input**: Journal entries, street audio, menu photos
-- **Offline-First**: NATS leaf node for local persistence
+- **Cloud-First**: Direct DynamoDB access (requires internet)
 - **Taiwan Pronunciation**: Specific accent rules and Bopomofo
 
 ### Game Mechanics
@@ -130,11 +130,11 @@ PRD-006 (Voice Games) ← → PRD-007 (3D Visualization)
 - **Worker Pool**: Parallel processing across CPU cores
 
 #### Data Pipeline
-- **Local**: NATS leaf node → JetStream
-- **Storage**: IndexedDB for web, Core Data for native
-- **Sync**: Automatic on reconnection
-- **Schemas**: Protobuf for efficiency
-- **Retention**: 365 days for progress, 90 days for metrics
+- **Cloud**: Direct DynamoDB writes
+- **Storage**: DynamoDB tables with TTL
+- **Sync**: Immediate consistency
+- **Schemas**: JSON for simplicity
+- **Retention**: TTL-based (365 days for progress, 30 days for content)
 
 #### LLM Integration
 - **Providers**: Claude (primary), GPT-4 (fallback)
@@ -146,9 +146,9 @@ PRD-006 (Voice Games) ← → PRD-007 (3D Visualization)
 
 ### Service-Specific Commands
 ```bash
-# PRD-001: NATS Setup
-docker-compose up -d nats    # Start local NATS server
-npm run nats:test            # Test NATS connectivity
+# DynamoDB Setup
+# Tables are automatically created via CDK deployment
+# No local setup required - direct cloud access
 
 # PRD-002: Audio Service
 npm run audio:generate        # Generate test audio
