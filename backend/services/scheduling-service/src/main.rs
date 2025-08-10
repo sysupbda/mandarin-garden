@@ -21,6 +21,9 @@ use tower_http::cors::CorsLayer;
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
+mod contributions;
+use contributions::{ContributionProcessor, ContributionStats, ProcessingResult, StudentContributionStats};
+
 // ========================================
 // Data Models
 // ========================================
@@ -122,6 +125,8 @@ struct JWTClaims {
     email: String,
     tier: String,
     exp: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    role: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -198,6 +203,8 @@ struct AppState {
     jwt_secret: String,
     llm_api_url: String,
     session_cache: Arc<RwLock<HashMap<String, LearningSession>>>,
+    contribution_processor: Arc<ContributionProcessor>,
+    contribution_stats: Arc<ContributionStats>,
 }
 
 impl AppState {
@@ -213,6 +220,9 @@ impl AppState {
         let llm_api_url = std::env::var("LLM_API_URL")
             .unwrap_or_else(|_| "http://llm-proxy:3000".to_string());
         
+        let contribution_processor = Arc::new(ContributionProcessor::new(dynamodb.clone()));
+        let contribution_stats = Arc::new(ContributionStats::new(dynamodb.clone()));
+        
         Ok(Self {
             dynamodb,
             http_client: HttpClient::new(),
@@ -220,6 +230,8 @@ impl AppState {
             jwt_secret,
             llm_api_url,
             session_cache: Arc::new(RwLock::new(HashMap::new())),
+            contribution_processor,
+            contribution_stats,
         })
     }
     
@@ -844,6 +856,137 @@ async fn health_check() -> impl IntoResponse {
 }
 
 // ========================================
+// Contribution Handlers
+// ========================================
+
+async fn get_pending_contributions(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(student_id): Path<String>,
+) -> Result<impl IntoResponse, StatusCode> {
+    // Validate JWT
+    let auth_header = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    
+    let token = auth_header
+        .strip_prefix("Bearer ")
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    
+    let claims = state
+        .validate_token(token)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    
+    // Check if the requester is the student or has admin role
+    if claims.sub != student_id && claims.role != Some("admin".to_string()) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    
+    // Fetch pending contributions
+    let contributions = state
+        .contribution_processor
+        .fetch_pending_contributions(&student_id)
+        .await
+        .map_err(|e| {
+            error!("Failed to fetch contributions: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    
+    Ok(Json(contributions))
+}
+
+async fn process_contributions(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(student_id): Path<String>,
+) -> Result<impl IntoResponse, StatusCode> {
+    // Validate JWT
+    let auth_header = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    
+    let token = auth_header
+        .strip_prefix("Bearer ")
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    
+    let claims = state
+        .validate_token(token)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    
+    // Check if the requester is the student or has admin role
+    if claims.sub != student_id && claims.role != Some("admin".to_string()) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    
+    // Process contributions
+    let result = state
+        .contribution_processor
+        .process_contributions(&student_id)
+        .await
+        .map_err(|e| {
+            error!("Failed to process contributions: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    
+    // Publish event to NATS
+    let event = serde_json::json!({
+        "event_type": "contributions.processed",
+        "student_id": student_id,
+        "processed_count": result.processed_count,
+        "words_added": result.words_added,
+        "timestamp": Utc::now().to_rfc3339(),
+    });
+    
+    let _ = state.nats_client
+        .publish(
+            format!("learning.{}.contributions.processed", student_id),
+            serde_json::to_vec(&event).unwrap_or_default().into(),
+        )
+        .await;
+    
+    Ok(Json(result))
+}
+
+async fn get_contribution_stats(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(student_id): Path<String>,
+) -> Result<impl IntoResponse, StatusCode> {
+    // Validate JWT
+    let auth_header = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    
+    let token = auth_header
+        .strip_prefix("Bearer ")
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    
+    let claims = state
+        .validate_token(token)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    
+    // Check if the requester is the student or has admin role
+    if claims.sub != student_id && claims.role != Some("admin".to_string()) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    
+    // Get contribution statistics
+    let stats = state
+        .contribution_stats
+        .get_stats(&student_id)
+        .await
+        .map_err(|e| {
+            error!("Failed to get contribution stats: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    
+    Ok(Json(stats))
+}
+
+// ========================================
 // Main Application
 // ========================================
 
@@ -873,6 +1016,10 @@ async fn main() -> Result<()> {
         .route("/api/session/:id", get(get_session_by_id))
         .route("/api/word/complete", post(complete_word))
         .route("/api/journal/analyze", post(analyze_journal))
+        // Contribution processing routes
+        .route("/api/scheduling/contributions/pending/:student_id", get(get_pending_contributions))
+        .route("/api/scheduling/contributions/process/:student_id", post(process_contributions))
+        .route("/api/scheduling/contributions/stats/:student_id", get(get_contribution_stats))
         .layer(CorsLayer::permissive())
         .with_state(state);
     
