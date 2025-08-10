@@ -14,7 +14,7 @@ dotenvy = "0.15"
 # Web framework
 axum = { version = "0.7", features = ["macros", "ws"] }
 tower = { version = "0.5", features = ["full"] }
-tower-http = { version = "0.6", features = ["cors", "trace", "limit", "compression", "timeout"] }
+tower-http = { version = "0.6", features = ["cors", "trace", "limit", "compression-br", "timeout"] }
 hyper = { version = "1.5", features = ["full"] }
 hyper-util = "0.1"
 
@@ -47,7 +47,7 @@ futures = "0.3"
 # Metrics
 prometheus = "0.13"
 opentelemetry = "0.27"
-opentelemetry-prometheus = "0.20"
+opentelemetry-prometheus = "0.27"
 opentelemetry-otlp = "0.27"
 
 # Circuit breaker

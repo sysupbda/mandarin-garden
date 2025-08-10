@@ -5,6 +5,7 @@ members = [
     "services/llm-proxy", 
     "services/auth-service",
     "services/api-gateway",
+    "services/observer-service",
     "services/payment-service",
     "services/scheduling-service",
     "services/progress-service",
