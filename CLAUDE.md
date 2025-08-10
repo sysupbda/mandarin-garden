@@ -280,3 +280,4 @@ npm run build:ipad
 - **PRD-005**: Content Input - Multi-modal acquisition
 - **PRD-006**: Voice Games - Pronunciation-controlled gameplay
 - **PRD-007**: 3D Visualization - Progress tracking visuals
+- Only publish to private repos

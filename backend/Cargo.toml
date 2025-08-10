@@ -1,0 +1,82 @@
+[workspace]
+members = [
+    "services/nats-bridge",
+    "services/llm-proxy", 
+    "services/auth-service",
+    "services/payment-service",
+    "web/leptos-app",
+    "shared/models",
+    "shared/utils"
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Taiwan Mandarin Learning"]
+license = "MIT"
+
+[workspace.dependencies]
+# Async runtime
+tokio = { version = "1.39", features = ["full"] }
+async-trait = "0.1"
+
+# Web framework
+axum = { version = "0.7", features = ["macros", "ws"] }
+tower = "0.4"
+tower-http = { version = "0.5", features = ["cors", "trace"] }
+hyper = "1.0"
+
+# NATS
+async-nats = "0.35"
+
+# AWS SDK
+aws-config = "1.5"
+aws-sdk-dynamodb = "1.39"
+aws-sdk-secretsmanager = "1.38"
+aws-sdk-cognito-identity-provider = "1.38"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_dynamo = "4.2"
+
+# Authentication
+jsonwebtoken = "9.3"
+argon2 = "0.5"
+uuid = { version = "1.10", features = ["v4", "serde"] }
+
+# HTTP client
+reqwest = { version = "0.12", features = ["json", "stream"] }
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Time
+chrono = { version = "0.4", features = ["serde"] }
+
+# Leptos for web
+leptos = { version = "0.6", features = ["ssr"] }
+leptos_axum = "0.6"
+leptos_router = "0.6"
+
+# PayPal
+base64 = "0.22"
+
+# Environment
+dotenvy = "0.15"
+
+# Testing
+mockall = "0.13"
+wiremock = "0.6"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

@@ -447,9 +447,7 @@ NATS_Reliability_Tests:
       "operator": "IN",
       "value": [
         "iPad Pro 12.9 (6th generation)",
-        "iPad Pro 12.9 (5th generation)",
-        "iPad Pro 11 (4th generation)",
-        "iPad Pro 11 (3rd generation)"
+        "iPad Pro 12.9 (5th generation)"
       ]
     },
     {
@@ -575,7 +573,6 @@ export class NATSTestDataGenerator {
       word: {
         traditional: '測試',
         bopomofo: 'ㄘㄜˋ ㄕˋ',
-        pinyin: 'cè shì',
         meaning: ['test'],
         hsk_level: 3
       },
