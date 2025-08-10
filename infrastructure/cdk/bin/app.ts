@@ -4,6 +4,7 @@ import * as cdk from 'aws-cdk-lib';
 import { TaiwanMandarinStack } from '../lib/taiwan-mandarin-stack';
 import { MandarinGardenBackendStack } from '../lib/backend-stack';
 import { MandarinGardenCertificateStack } from '../lib/certificate-stack';
+import { MandarinGardenMonitoringStack } from '../lib/monitoring-stack';
 
 const app = new cdk.App();
 
@@ -55,9 +56,20 @@ const pipelineStack = new TaiwanMandarinStack(app, 'MandarinGardenPipelineStack'
   description: 'Mandarin Garden CI/CD Pipeline Infrastructure'
 });
 
+// Monitoring Stack (depends on backend)
+const monitoringStack = new MandarinGardenMonitoringStack(app, 'MandarinGardenMonitoringStack', {
+  env,
+  clusterName: 'mandarin-garden-cluster',
+  albName: 'mandarin-garden-alb',
+  notificationEmail,
+  domainName,
+  description: 'Mandarin Garden CloudWatch Monitoring and Alarms'
+});
+
 // Add stack dependencies
 backendStack.addDependency(certificateStack);
 pipelineStack.addDependency(backendStack);
+monitoringStack.addDependency(backendStack);
 
 // Tag all resources
 cdk.Tags.of(app).add('Project', 'MandarinGarden');
