@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package taiwan_garden.streams;
+
+import "google/protobuf/timestamp.proto";
+
+// ========================================
+// NATS JetStream Configuration
+// ========================================
+
+message StreamConfig {
+  string name = 1;
+  repeated string subjects = 2;
+  uint32 max_msgs = 3;
+  uint64 max_bytes = 4;
+  uint32 max_age_seconds = 5;
+  uint32 max_msg_size = 6;
+  StorageType storage = 7;
+  uint32 num_replicas = 8;
+  bool discard_old_messages = 9;
+}
+
+enum StorageType {
+  MEMORY = 0;
+  FILE = 1;
+}
+
+// ========================================
+// Stream Definitions
+// ========================================
+
+message LearningStream {
+  StreamConfig config = 1;
+  // Subjects: learning.{user_id}.>
+  // Retention: 365 days
+  // Replicas: 3
+}
+
+message ProgressStream {
+  StreamConfig config = 1;
+  // Subjects: progress.{user_id}.>
+  // Retention: 90 days
+  // Replicas: 3
+}
+
+message MetricsStream {
+  StreamConfig config = 1;
+  // Subjects: metrics.{user_id}.>
+  // Retention: 30 days
+  // Replicas: 2
+}
+
+message GameStream {
+  StreamConfig config = 1;
+  // Subjects: game.{user_id}.>
+  // Retention: 7 days
+  // Replicas: 2
+}
+
+message TrialStream {
+  StreamConfig config = 1;
+  // Subjects: trial.{device_id}.>
+  // Retention: 24 hours
+  // Replicas: 1
+}
+
+// ========================================
+// Consumer Configuration
+// ========================================
+
+message ConsumerConfig {
+  string stream_name = 1;
+  string durable_name = 2;
+  string filter_subject = 3;
+  DeliverPolicy deliver_policy = 4;
+  AckPolicy ack_policy = 5;
+  uint32 max_deliver = 6;
+  uint32 ack_wait_seconds = 7;
+  uint32 max_ack_pending = 8;
+}
+
+enum DeliverPolicy {
+  ALL = 0;
+  LAST = 1;
+  NEW = 2;
+  BY_START_SEQUENCE = 3;
+  BY_START_TIME = 4;
+}
+
+enum AckPolicy {
+  NONE = 0;
+  ALL = 1;
+  EXPLICIT = 2;
+}
+
+// ========================================
+// Message Wrapper
+// ========================================
+
+message NATSMessage {
+  string subject = 1;
+  bytes payload = 2;
+  map<string, string> headers = 3;
+  uint64 sequence = 4;
+  google.protobuf.Timestamp timestamp = 5;
+  string stream = 6;
+  string consumer = 7;
+}
+
+// ========================================
+// Batch Processing
+// ========================================
+
+message EventBatch {
+  repeated NATSMessage messages = 1;
+  string batch_id = 2;
+  uint32 batch_size = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp processed_at = 5;
+}
+
+// ========================================
+// Stream Statistics
+// ========================================
+
+message StreamStats {
+  string stream_name = 1;
+  uint64 messages = 2;
+  uint64 bytes = 3;
+  uint64 first_seq = 4;
+  uint64 last_seq = 5;
+  google.protobuf.Timestamp first_ts = 6;
+  google.protobuf.Timestamp last_ts = 7;
+  uint32 consumer_count = 8;
+}
+
+message ConsumerStats {
+  string stream_name = 1;
+  string consumer_name = 2;
+  uint64 pending = 3;
+  uint64 delivered = 4;
+  uint64 ack_pending = 5;
+  uint64 redelivered = 6;
+  google.protobuf.Timestamp last_delivered = 7;
+}

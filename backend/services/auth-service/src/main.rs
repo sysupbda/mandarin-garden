@@ -423,6 +423,174 @@ impl AppState {
 
         Ok(())
     }
+    
+    // Create trial user
+    async fn create_trial_user(&self, device_id: &str, languages: Vec<String>) -> Result<TrialUser> {
+        let trial_id = format!("TRIAL_{}", Uuid::new_v4());
+        let now = Utc::now();
+        let expires_at = now + Duration::hours(1);
+        
+        let trial_user = TrialUser {
+            trial_id: trial_id.clone(),
+            device_id: device_id.to_string(),
+            created_at: now.to_rfc3339(),
+            expires_at: expires_at.to_rfc3339(),
+            words_completed: 0,
+            source_languages: languages.clone(),
+            converted: false,
+        };
+        
+        // Store in memory cache
+        {
+            let mut trials = self.trial_users.write().await;
+            trials.insert(trial_id.clone(), trial_user.clone());
+        }
+        
+        // Store in DynamoDB with TTL
+        let item = vec![
+            ("PK".to_string(), AttributeValue::S(format!("TRIAL#{}", trial_id))),
+            ("SK".to_string(), AttributeValue::S("METADATA".to_string())),
+            ("trial_id".to_string(), AttributeValue::S(trial_id.clone())),
+            ("device_id".to_string(), AttributeValue::S(device_id.to_string())),
+            ("created_at".to_string(), AttributeValue::S(now.to_rfc3339())),
+            ("expires_at".to_string(), AttributeValue::S(expires_at.to_rfc3339())),
+            ("ttl".to_string(), AttributeValue::N(expires_at.timestamp().to_string())),
+            ("words_completed".to_string(), AttributeValue::N("0".to_string())),
+            ("source_languages".to_string(), AttributeValue::Ss(languages)),
+            ("converted".to_string(), AttributeValue::Bool(false)),
+        ];
+        
+        self.dynamodb
+            .put_item()
+            .table_name("TaiwanMandarinUsers")
+            .set_item(Some(item.into_iter().collect()))
+            .send()
+            .await?;
+        
+        // Publish trial started event
+        let event = EventBuilder::trial_event(trial_id.clone(), device_id.to_string())
+            .trial_started("backend".to_string(), trial_user.source_languages.clone());
+        
+        let subject = SubjectBuilder::trial(device_id, "started");
+        let payload = event.to_bytes()?;
+        
+        self.nats_client
+            .publish(subject, payload.into())
+            .await?;
+        
+        Ok(trial_user)
+    }
+    
+    // Convert trial to registered user
+    async fn convert_trial_user(
+        &self,
+        trial_id: &str,
+        email: &str,
+        password: &str,
+        tier: &str,
+    ) -> Result<String> {
+        // Get trial user
+        let trial_user = {
+            let trials = self.trial_users.read().await;
+            trials.get(trial_id).cloned()
+        }.ok_or_else(|| anyhow::anyhow!("Trial user not found"))?;
+        
+        // Create permanent user
+        let user_id = Uuid::new_v4().to_string();
+        
+        // Register in Cognito
+        self.cognito
+            .admin_create_user()
+            .user_pool_id(&self.user_pool_id)
+            .username(email)
+            .user_attributes(
+                AttributeType::builder()
+                    .name("email")
+                    .value(email)
+                    .build()
+                    .unwrap(),
+            )
+            .user_attributes(
+                AttributeType::builder()
+                    .name("custom:user_id")
+                    .value(&user_id)
+                    .build()
+                    .unwrap(),
+            )
+            .user_attributes(
+                AttributeType::builder()
+                    .name("custom:trial_id")
+                    .value(trial_id)
+                    .build()
+                    .unwrap(),
+            )
+            .temporary_password(password)
+            .message_action("SUPPRESS")
+            .send()
+            .await?;
+        
+        // Set permanent password
+        self.cognito
+            .admin_set_user_password()
+            .user_pool_id(&self.user_pool_id)
+            .username(email)
+            .password(password)
+            .permanent(true)
+            .send()
+            .await?;
+        
+        // Migrate trial data to permanent user
+        self.migrate_trial_data(trial_id, &user_id).await?;
+        
+        // Mark trial as converted
+        self.dynamodb
+            .update_item()
+            .table_name("TaiwanMandarinUsers")
+            .key("PK", AttributeValue::S(format!("TRIAL#{}", trial_id)))
+            .key("SK", AttributeValue::S("METADATA".to_string()))
+            .update_expression("SET converted = :true, user_id = :uid")
+            .expression_attribute_values(":true", AttributeValue::Bool(true))
+            .expression_attribute_values(":uid", AttributeValue::S(user_id.clone()))
+            .send()
+            .await?;
+        
+        // Remove from cache
+        {
+            let mut trials = self.trial_users.write().await;
+            trials.remove(trial_id);
+        }
+        
+        Ok(user_id)
+    }
+    
+    // Migrate trial data to permanent user
+    async fn migrate_trial_data(&self, trial_id: &str, user_id: &str) -> Result<()> {
+        // Query all trial events
+        let result = self.dynamodb
+            .query()
+            .table_name("TaiwanMandarinEvents")
+            .key_condition_expression("PK = :pk")
+            .expression_attribute_values(":pk", AttributeValue::S(format!("TRIAL#{}", trial_id)))
+            .send()
+            .await?;
+        
+        // Re-write events with new user_id
+        if let Some(items) = result.items() {
+            for item in items {
+                let mut new_item = item.clone();
+                new_item.insert("PK".to_string(), AttributeValue::S(format!("USER#{}", user_id)));
+                
+                self.dynamodb
+                    .put_item()
+                    .table_name("TaiwanMandarinEvents")
+                    .set_item(Some(new_item))
+                    .send()
+                    .await?;
+            }
+        }
+        
+        Ok(())
+    }
 }
 
 // ========================================
@@ -810,6 +978,91 @@ async fn get_nats_credentials_handler(
     Ok(Json(credentials))
 }
 
+async fn start_trial_handler(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<TrialStartRequest>,
+) -> Result<impl IntoResponse, StatusCode> {
+    // Create trial user
+    let trial_user = state
+        .create_trial_user(&request.device_id, request.source_languages)
+        .await
+        .map_err(|e| {
+            error!("Failed to create trial user: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    
+    // Generate temporary JWT token (1 hour)
+    let access_token = state
+        .generate_jwt_with_expiry(
+            &trial_user.trial_id,
+            "trial@taiwan-mandarin.com",
+            "trial",
+            Duration::hours(1),
+        )
+        .map_err(|e| {
+            error!("Failed to generate trial JWT: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    
+    // Generate NATS credentials for trial
+    let nats_credentials = state
+        .generate_nats_credentials(&trial_user.trial_id, &request.device_id)
+        .await
+        .ok();
+    
+    let response = TrialResponse {
+        trial_id: trial_user.trial_id,
+        access_token,
+        expires_in: 3600, // 1 hour
+        words_remaining: 5, // Trial limit
+        nats_credentials,
+    };
+    
+    Ok(Json(response))
+}
+
+async fn convert_trial_handler(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<TrialConvertRequest>,
+) -> Result<impl IntoResponse, StatusCode> {
+    // Convert trial to registered user
+    let user_id = state
+        .convert_trial_user(
+            &request.trial_id,
+            &request.email,
+            &request.password,
+            &request.subscription_tier.unwrap_or("starter".to_string()),
+        )
+        .await
+        .map_err(|e| {
+            error!("Failed to convert trial user: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    
+    // Generate permanent JWT token
+    let tier = request.subscription_tier.unwrap_or("starter".to_string());
+    let access_token = state
+        .generate_jwt(&user_id, &request.email, &tier)
+        .map_err(|e| {
+            error!("Failed to generate JWT: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    
+    let refresh_token = Uuid::new_v4().to_string();
+    
+    let response = AuthResponse {
+        access_token,
+        refresh_token,
+        expires_in: 86400, // 24 hours
+        user_id,
+        email: request.email,
+        subscription_tier: tier,
+        nats_credentials: None,
+    };
+    
+    Ok(Json(response))
+}
+
 async fn delete_account_handler(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -889,6 +1142,8 @@ async fn main() -> Result<()> {
         .route("/auth/profile", get(get_profile_handler))
         .route("/auth/nats-credentials/:device_id", post(get_nats_credentials_handler))
         .route("/auth/account", delete(delete_account_handler))
+        .route("/auth/trial/start", post(start_trial_handler))
+        .route("/auth/trial/convert", post(convert_trial_handler))
         .layer(CorsLayer::permissive())
         .with_state(state);
 

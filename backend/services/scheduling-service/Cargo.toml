@@ -11,6 +11,11 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 dotenvy = "0.15"
 
+# Proto
+taiwan-garden-proto = { path = "../../proto" }
+prost = "0.12"
+prost-types = "0.12"
+
 # Web framework
 axum = { version = "0.7", features = ["macros"] }
 tower = "0.5"

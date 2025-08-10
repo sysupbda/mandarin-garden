@@ -1,0 +1,322 @@
+syntax = "proto3";
+
+package taiwan_garden.events;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/any.proto";
+
+// ========================================
+// Common Messages
+// ========================================
+
+message UserContext {
+  string user_id = 1;
+  string device_id = 2;
+  string session_id = 3;
+  string subscription_tier = 4;
+}
+
+message WordInfo {
+  string word_id = 1;
+  string traditional = 2;
+  string simplified = 3;
+  string bopomofo = 4;
+  string pinyin = 5;
+  repeated string english = 6;
+  string category = 7;
+  float difficulty = 8;
+  uint32 hsk_level = 9;
+  float frequency = 10;
+  string audio_url = 11;
+}
+
+// ========================================
+// Learning Events
+// ========================================
+
+message LearningEvent {
+  UserContext context = 1;
+  google.protobuf.Timestamp timestamp = 2;
+  
+  oneof event {
+    SessionStarted session_started = 3;
+    SessionCompleted session_completed = 4;
+    WordAttempted word_attempted = 5;
+    WordCompleted word_completed = 6;
+    WordSkipped word_skipped = 7;
+  }
+}
+
+message SessionStarted {
+  string session_id = 1;
+  uint32 word_count = 2;
+  uint32 duration_minutes = 3;
+  string theme = 4;
+  repeated string word_ids = 5;
+}
+
+message SessionCompleted {
+  string session_id = 1;
+  uint32 words_practiced = 2;
+  uint32 words_completed = 3;
+  float average_accuracy = 4;
+  uint32 time_spent_seconds = 5;
+}
+
+message WordAttempted {
+  string word_id = 1;
+  uint32 attempt_number = 2;
+  float accuracy = 3;
+  bytes audio_data = 4;
+  repeated string feedback = 5;
+}
+
+message WordCompleted {
+  string word_id = 1;
+  float final_accuracy = 2;
+  uint32 total_attempts = 3;
+  uint32 time_spent_ms = 4;
+  float easiness_factor = 5;
+  uint32 next_review_days = 6;
+}
+
+message WordSkipped {
+  string word_id = 1;
+  string reason = 2;
+}
+
+// ========================================
+// Progress Events
+// ========================================
+
+message ProgressEvent {
+  UserContext context = 1;
+  google.protobuf.Timestamp timestamp = 2;
+  
+  oneof event {
+    PronunciationAnalyzed pronunciation_analyzed = 3;
+    GardenUpdated garden_updated = 4;
+    AchievementUnlocked achievement_unlocked = 5;
+    StreakUpdated streak_updated = 6;
+  }
+}
+
+message PronunciationAnalyzed {
+  string word_id = 1;
+  float overall_accuracy = 2;
+  float tone_accuracy = 3;
+  float consonant_accuracy = 4;
+  float rhythm_score = 5;
+  repeated string feedback = 6;
+  bytes audio_data = 7;
+}
+
+message GardenUpdated {
+  float tree_height = 1;
+  uint32 tree_branches = 2;
+  float leaf_density = 3;
+  uint32 total_flowers = 4;
+  repeated FlowerReward new_flowers = 5;
+  string update_reason = 6;
+}
+
+message FlowerReward {
+  string flower_type = 1;
+  uint32 count = 2;
+  string reason = 3;
+  Position3D position = 4;
+}
+
+message Position3D {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+message AchievementUnlocked {
+  string achievement_id = 1;
+  string name = 2;
+  string description = 3;
+  string icon = 4;
+  string rarity = 5;
+}
+
+message StreakUpdated {
+  uint32 current_streak = 1;
+  uint32 longest_streak = 2;
+  bool is_new_record = 3;
+}
+
+// ========================================
+// Game Events
+// ========================================
+
+message GameEvent {
+  UserContext context = 1;
+  google.protobuf.Timestamp timestamp = 2;
+  
+  oneof event {
+    GameStarted game_started = 3;
+    GameAction game_action = 4;
+    GameCompleted game_completed = 5;
+    PowerUpActivated power_up_activated = 6;
+  }
+}
+
+message GameStarted {
+  string game_id = 1;
+  string game_type = 2; // "voice_snake", "voice_pacman", "voice_tower_defense"
+  string difficulty = 3;
+  repeated string word_pool = 4;
+}
+
+message GameAction {
+  string game_id = 1;
+  string action_type = 2; // "move", "spell_cast", "pellet_collected"
+  string word_spoken = 3;
+  float pronunciation_accuracy = 4;
+  float movement_speed = 5;
+  Position3D position = 6;
+}
+
+message GameCompleted {
+  string game_id = 1;
+  uint32 final_score = 2;
+  uint32 words_practiced = 3;
+  float average_accuracy = 4;
+  uint32 time_played_seconds = 5;
+  bool is_high_score = 6;
+}
+
+message PowerUpActivated {
+  string game_id = 1;
+  string power_up_type = 2;
+  uint32 duration_seconds = 3;
+  string trigger_word = 4;
+}
+
+// ========================================
+// Metrics Events
+// ========================================
+
+message MetricsEvent {
+  UserContext context = 1;
+  google.protobuf.Timestamp timestamp = 2;
+  
+  oneof event {
+    PerformanceMetric performance_metric = 3;
+    UsageMetric usage_metric = 4;
+    ErrorMetric error_metric = 5;
+  }
+}
+
+message PerformanceMetric {
+  string metric_type = 1; // "latency", "fps", "memory_usage"
+  float value = 2;
+  string unit = 3;
+  map<string, string> tags = 4;
+}
+
+message UsageMetric {
+  string feature = 1;
+  uint32 count = 2;
+  uint32 duration_ms = 3;
+  map<string, string> metadata = 4;
+}
+
+message ErrorMetric {
+  string error_type = 1;
+  string error_message = 2;
+  string stack_trace = 3;
+  string severity = 4;
+  map<string, string> context = 5;
+}
+
+// ========================================
+// Sync Events
+// ========================================
+
+message SyncEvent {
+  UserContext context = 1;
+  google.protobuf.Timestamp timestamp = 2;
+  
+  oneof event {
+    SyncStarted sync_started = 3;
+    SyncCompleted sync_completed = 4;
+    SyncFailed sync_failed = 5;
+    ConflictResolved conflict_resolved = 6;
+  }
+}
+
+message SyncStarted {
+  string sync_id = 1;
+  uint32 pending_events = 2;
+  google.protobuf.Timestamp last_sync = 3;
+}
+
+message SyncCompleted {
+  string sync_id = 1;
+  uint32 events_synced = 2;
+  uint32 conflicts_resolved = 3;
+  uint32 duration_ms = 4;
+}
+
+message SyncFailed {
+  string sync_id = 1;
+  string error_message = 2;
+  uint32 events_pending = 3;
+  bool will_retry = 4;
+}
+
+message ConflictResolved {
+  string entity_type = 1;
+  string entity_id = 2;
+  string resolution_strategy = 3;
+  google.protobuf.Any local_value = 4;
+  google.protobuf.Any remote_value = 5;
+  google.protobuf.Any resolved_value = 6;
+}
+
+// ========================================
+// Trial Events
+// ========================================
+
+message TrialEvent {
+  string trial_id = 1;
+  string device_id = 2;
+  google.protobuf.Timestamp timestamp = 3;
+  
+  oneof event {
+    TrialStarted trial_started = 4;
+    TrialWordCompleted trial_word_completed = 5;
+    TrialCompleted trial_completed = 6;
+    TrialConverted trial_converted = 7;
+  }
+}
+
+message TrialStarted {
+  string source = 1; // "web", "ios_app"
+  string referrer = 2;
+  repeated string selected_languages = 3;
+}
+
+message TrialWordCompleted {
+  string word_id = 1;
+  uint32 word_index = 2; // 1-5
+  float accuracy = 3;
+  uint32 attempts = 4;
+}
+
+message TrialCompleted {
+  uint32 words_completed = 1;
+  float average_accuracy = 2;
+  uint32 total_time_seconds = 3;
+  bool showed_registration = 4;
+}
+
+message TrialConverted {
+  string user_id = 1;
+  string email = 2;
+  string selected_tier = 3;
+  bool data_migrated = 4;
+}

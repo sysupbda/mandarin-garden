@@ -1,9 +1,12 @@
 [workspace]
 members = [
+    "proto",
     "services/nats-bridge",
     "services/llm-proxy", 
     "services/auth-service",
     "services/payment-service",
+    "services/scheduling-service",
+    "services/progress-service",
     "web/leptos-app",
     "shared/models",
     "shared/utils"

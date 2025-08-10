@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+# Proto
+taiwan-garden-proto = { path = "../../proto" }
+prost = "0.12"
+prost-types = "0.12"
+
 # Core
 anyhow = "1.0"
 tokio = { version = "1.40", features = ["full"] }
