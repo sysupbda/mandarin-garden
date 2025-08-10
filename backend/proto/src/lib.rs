@@ -7,7 +7,6 @@ pub mod streams {
 }
 
 use prost::Message;
-use serde::{Deserialize, Serialize};
 
 // Re-export commonly used types
 pub use events::{
@@ -17,7 +16,7 @@ pub use events::{
 };
 
 pub use streams::{
-    StreamConfig, ConsumerConfig, NATSMessage, EventBatch,
+    StreamConfig, ConsumerConfig, NatsMessage, EventBatch,
     StreamStats, ConsumerStats,
 };
 
@@ -179,7 +178,7 @@ impl ProgressEventBuilder {
                     consonant_accuracy: 0.0,
                     rhythm_score: 0.0,
                     feedback: vec![],
-                    audio_data: vec![],
+                    audio_data: prost::bytes::Bytes::new(),
                 },
             )),
         }

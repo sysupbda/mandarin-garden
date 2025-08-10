@@ -88,9 +88,9 @@ enum DeliverPolicy {
 }
 
 enum AckPolicy {
-  NONE = 0;
-  ALL = 1;
-  EXPLICIT = 2;
+  ACK_NONE = 0;
+  ACK_ALL = 1;
+  ACK_EXPLICIT = 2;
 }
 
 // ========================================
