@@ -1,6 +1,7 @@
 use leptos::*;
 use web_sys::{File, HtmlInputElement};
 use crate::observer::api::{ObserverApiClient, WordContribution, ContributionResponse, Contribution, StudentGardenView, StudentProgress};
+use crate::components::shared::{ErrorDisplay, FormInput, InputType, Button, ButtonVariant, Card};
 
 #[component]
 pub fn WordContributionForm(
@@ -65,9 +66,7 @@ pub fn WordContributionForm(
             <h3 class="text-lg font-semibold mb-4">"Contribute a Word"</h3>
             
             <form on:submit=on_submit>
-                {move || error.get().map(|e| view! {
-                    <div class="bg-red-100 text-red-700 p-3 rounded mb-4">{e}</div>
-                })}
+                <ErrorDisplay message=error/>
                 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>

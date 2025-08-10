@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
@@ -15,6 +14,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { contributeWord } from '@services/api';
 import { showContributionSuccess } from '@services/notifications';
 import HapticFeedback from 'react-native-haptic-feedback';
+import { TouchableButton, ButtonVariant, FormField, Card } from '@/components/shared';
 
 export function WordInputScreen() {
   const navigation = useNavigation();
@@ -69,38 +69,28 @@ export function WordInputScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView style={styles.scrollView}>
         <View style={styles.form}>
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Traditional Chinese *</Text>
-            <TextInput
-              style={styles.input}
-              value={traditional}
-              onChangeText={setTraditional}
-              placeholder="e.g., 你好"
-              placeholderTextColor="#9CA3AF"
-            />
-          </View>
+          <FormField
+            label="Traditional Chinese"
+            value={traditional}
+            onChangeText={setTraditional}
+            placeholder="e.g., 你好"
+            required
+          />
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Simplified Chinese (optional)</Text>
-            <TextInput
-              style={styles.input}
-              value={simplified}
-              onChangeText={setSimplified}
-              placeholder="Leave empty if same as traditional"
-              placeholderTextColor="#9CA3AF"
-            />
-          </View>
+          <FormField
+            label="Simplified Chinese (optional)"
+            value={simplified}
+            onChangeText={setSimplified}
+            placeholder="Leave empty if same as traditional"
+          />
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>English Translation *</Text>
-            <TextInput
-              style={styles.input}
-              value={english}
-              onChangeText={setEnglish}
-              placeholder="hello, hi (comma-separated)"
-              placeholderTextColor="#9CA3AF"
-            />
-          </View>
+          <FormField
+            label="English Translation"
+            value={english}
+            onChangeText={setEnglish}
+            placeholder="hello, hi (comma-separated)"
+            required
+          />
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Category</Text>
@@ -125,27 +115,24 @@ export function WordInputScreen() {
             </View>
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Notes (optional)</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={notes}
-              onChangeText={setNotes}
-              placeholder="Context or usage notes"
-              placeholderTextColor="#9CA3AF"
-              multiline
-              numberOfLines={3}
-            />
-          </View>
+          <FormField
+            label="Notes (optional)"
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Context or usage notes"
+            multiline
+            numberOfLines={3}
+          />
 
-          <TouchableOpacity
-            style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]}
+          <TouchableButton
+            variant={ButtonVariant.Primary}
             onPress={handleSubmit}
-            disabled={isSubmitting}>
-            <Text style={styles.submitButtonText}>
-              {isSubmitting ? 'Submitting...' : 'Submit Word'}
-            </Text>
-          </TouchableOpacity>
+            loading={isSubmitting}
+            loadingText="Submitting..."
+            fullWidth
+          >
+            Submit Word
+          </TouchableButton>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -165,26 +152,6 @@ const styles = StyleSheet.create({
   },
   inputGroup: {
     marginBottom: 20,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#374151',
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 8,
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#111827',
-  },
-  textArea: {
-    height: 80,
-    textAlignVertical: 'top',
   },
   categoryContainer: {
     flexDirection: 'row',
@@ -209,20 +176,5 @@ const styles = StyleSheet.create({
   },
   categoryTextActive: {
     color: '#fff',
-  },
-  submitButton: {
-    backgroundColor: '#10B981',
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  submitButtonDisabled: {
-    opacity: 0.6,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
   },
 });

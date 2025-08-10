@@ -3,6 +3,9 @@ use leptos_router::*;
 use crate::api::ApiClient;
 use crate::state::{save_session, User};
 
+pub mod shared;
+use shared::{ErrorDisplay, FormInput, InputType, Button, ButtonVariant, Card};
+
 #[component]
 pub fn Navigation() -> impl IntoView {
     let navigate = use_navigate();
@@ -84,42 +87,31 @@ pub fn RegisterForm() -> impl IntoView {
     
     view! {
         <form on:submit=on_submit>
-            {move || error.get().map(|e| view! {
-                <div class="bg-red-100 text-red-700 p-3 rounded mb-4">{e}</div>
-            })}
+            <ErrorDisplay message=error/>
             
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">"Email"</label>
-                <input
-                    type="email"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-green-500"
-                    prop:value=email
-                    on:input=move |ev| set_email.set(event_target_value(&ev))
-                    required
-                />
-            </div>
+            <FormInput
+                input_type=InputType::Email
+                label="Email"
+                value=email
+                on_change=set_email
+                required=true
+            />
             
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">"Password"</label>
-                <input
-                    type="password"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-green-500"
-                    prop:value=password
-                    on:input=move |ev| set_password.set(event_target_value(&ev))
-                    required
-                />
-            </div>
+            <FormInput
+                input_type=InputType::Password
+                label="Password"
+                value=password
+                on_change=set_password
+                required=true
+            />
             
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">"Confirm Password"</label>
-                <input
-                    type="password"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-green-500"
-                    prop:value=confirm_password
-                    on:input=move |ev| set_confirm_password.set(event_target_value(&ev))
-                    required
-                />
-            </div>
+            <FormInput
+                input_type=InputType::Password
+                label="Confirm Password"
+                value=confirm_password
+                on_change=set_confirm_password
+                required=true
+            />
             
             <div class="mb-6">
                 <label class="block text-sm font-medium mb-2">"Source Languages"</label>
@@ -133,7 +125,7 @@ pub fn RegisterForm() -> impl IntoView {
             
             <button
                 type="submit"
-                class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700 disabled:opacity-50"
+                class="w-full bg-green-600 text-white py-2 px-4 rounded hover:bg-green-700 disabled:opacity-50 transition-colors duration-200 font-medium"
                 disabled=loading
             >
                 {move || if loading.get() { "Creating Account..." } else { "Register" }}
@@ -209,31 +201,24 @@ pub fn LoginForm() -> impl IntoView {
     
     view! {
         <form on:submit=on_submit>
-            {move || error.get().map(|e| view! {
-                <div class="bg-red-100 text-red-700 p-3 rounded mb-4">{e}</div>
-            })}
+            <ErrorDisplay message=error/>
             
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">"Email"</label>
-                <input
-                    type="email"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-green-500"
-                    prop:value=email
-                    on:input=move |ev| set_email.set(event_target_value(&ev))
-                    required
-                />
-            </div>
+            <FormInput
+                input_type=InputType::Email
+                label="Email"
+                value=email
+                on_change=set_email
+                required=true
+            />
             
-            <div class="mb-6">
-                <label class="block text-sm font-medium mb-2">"Password"</label>
-                <input
-                    type="password"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-green-500"
-                    prop:value=password
-                    on:input=move |ev| set_password.set(event_target_value(&ev))
-                    required
-                />
-            </div>
+            <FormInput
+                input_type=InputType::Password
+                label="Password"
+                value=password
+                on_change=set_password
+                required=true
+                class="mb-6"
+            />
             
             <button
                 type="submit"
@@ -260,15 +245,12 @@ pub fn DashboardStats() -> impl IntoView {
 #[component]
 fn StatCard(title: &'static str, value: &'static str, icon: &'static str) -> impl IntoView {
     view! {
-        <div class="bg-white rounded-lg shadow p-6">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-gray-500 text-sm">{title}</p>
-                    <p class="text-2xl font-bold">{value}</p>
-                </div>
-                <div class="text-3xl">{icon}</div>
+        <Card icon=icon>
+            <div>
+                <p class="text-gray-500 text-sm">{title}</p>
+                <p class="text-2xl font-bold">{value}</p>
             </div>
-        </div>
+        </Card>
     }
 }
 
