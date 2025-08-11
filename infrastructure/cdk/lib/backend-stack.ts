@@ -22,7 +22,7 @@ export interface BackendStackProps extends cdk.StackProps {
   notificationEmail?: string;
 }
 
-export class MandarinGardenBackendStack extends cdk.Stack {
+export class TaiwanGardenBackendStack extends cdk.Stack {
   public readonly alb: elbv2.ApplicationLoadBalancer;
   public readonly cluster: ecs.Cluster;
   public readonly userPool: cognito.UserPool;
@@ -36,7 +36,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     // VPC Configuration
     // ===========================================
     const vpc = new ec2.Vpc(this, 'BackendVPC', {
-      vpcName: 'mandarin-garden-vpc',
+      vpcName: 'taiwan-garden-vpc',
       maxAzs: 2,
       natGateways: 1, // Cost optimization: single NAT
       subnetConfiguration: [
@@ -57,7 +57,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     // ECS Cluster
     // ===========================================
     this.cluster = new ecs.Cluster(this, 'BackendCluster', {
-      clusterName: 'mandarin-garden-cluster',
+      clusterName: 'taiwan-garden-cluster',
       vpc,
       containerInsights: true,
     });
@@ -169,7 +169,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     // Cognito User Pool
     // ===========================================
     this.userPool = new cognito.UserPool(this, 'UserPool', {
-      userPoolName: 'mandarin-garden-users',
+      userPoolName: 'taiwan-garden-users',
       selfSignUpEnabled: true,
       signInAliases: {
         email: true,
@@ -201,7 +201,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
 
     const userPoolClient = new cognito.UserPoolClient(this, 'UserPoolClient', {
       userPool: this.userPool,
-      userPoolClientName: 'mandarin-garden-client',
+      userPoolClientName: 'taiwan-garden-client',
       authFlows: {
         userPassword: true,
         userSrp: true,
@@ -218,39 +218,39 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     const claudeApiKey = secretsmanager.Secret.fromSecretNameV2(
       this,
       'ClaudeApiKey',
-      'mandarin-garden/claude-api-key'
+      'taiwan-garden/claude-api-key'
     );
 
     const openaiApiKey = secretsmanager.Secret.fromSecretNameV2(
       this,
       'OpenAIApiKey',
-      'mandarin-garden/openai-api-key'
+      'taiwan-garden/openai-api-key'
     );
 
     const jwtSecret = secretsmanager.Secret.fromSecretNameV2(
       this,
       'JWTSecret',
-      'mandarin-garden/jwt-secret'
+      'taiwan-garden/jwt-secret'
     );
 
     const natsCredentials = secretsmanager.Secret.fromSecretNameV2(
       this,
       'NATSCredentials',
-      'mandarin-garden/nats-credentials'
+      'taiwan-garden/nats-credentials'
     );
 
     // ===========================================
     // Application Load Balancer
     // ===========================================
     this.alb = new elbv2.ApplicationLoadBalancer(this, 'BackendALB', {
-      loadBalancerName: 'mandarin-garden-alb',
+      loadBalancerName: 'taiwan-garden-alb',
       vpc,
       internetFacing: true,
     });
 
     // Certificate must be provided from the certificate stack
     if (!certificate) {
-      throw new Error('Certificate must be provided. Deploy MandarinGardenCertificateStack first.');
+      throw new Error('Certificate must be provided. Deploy TaiwanGardenCertificateStack first.');
     }
 
     // HTTPS Listener
@@ -277,7 +277,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     // NATS Cluster Service (3 nodes)
     // ===========================================
     const natsTaskDef = new ecs.FargateTaskDefinition(this, 'NATSTaskDef', {
-      family: 'mandarin-garden-nats',
+      family: 'taiwan-garden-nats',
       memoryLimitMiB: 2048,
       cpu: 1024,
     });
@@ -316,7 +316,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     // LLM Proxy Service
     // ===========================================
     const llmProxyTaskDef = new ecs.FargateTaskDefinition(this, 'LLMProxyTaskDef', {
-      family: 'mandarin-garden-llm-proxy',
+      family: 'taiwan-garden-llm-proxy',
       memoryLimitMiB: 1024,
       cpu: 512,
     });
@@ -376,7 +376,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     // NATS-DynamoDB Bridge Service - COMMENTED OUT (service not yet implemented)
     // ===========================================
     // const natsBridgeTaskDef = new ecs.FargateTaskDefinition(this, 'NATSBridgeTaskDef', {
-    //   family: 'mandarin-garden-nats-bridge',
+    //   family: 'taiwan-garden-nats-bridge',
     //   memoryLimitMiB: 512,
     //   cpu: 256,
     // });
@@ -418,7 +418,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     
     // LLM Proxy Target Group
     const llmProxyTargetGroup = new elbv2.ApplicationTargetGroup(this, 'LLMProxyTarget', {
-      targetGroupName: 'mandarin-garden-llm-proxy',
+      targetGroupName: 'taiwan-garden-llm-proxy',
       vpc,
       port: 3000,
       protocol: elbv2.ApplicationProtocol.HTTP,
@@ -446,7 +446,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
 
     // NATS Target Group (for WebSocket/TCP connections)
     const natsTargetGroup = new elbv2.ApplicationTargetGroup(this, 'NATSTarget', {
-      targetGroupName: 'mandarin-garden-nats',
+      targetGroupName: 'taiwan-garden-nats',
       vpc,
       port: 4222,
       protocol: elbv2.ApplicationProtocol.HTTP,
@@ -495,7 +495,7 @@ export class MandarinGardenBackendStack extends cdk.Stack {
     
     // Hosted zone must be provided from the certificate stack
     if (!hostedZone) {
-      throw new Error('Hosted zone must be provided. Deploy MandarinGardenCertificateStack first.');
+      throw new Error('Hosted zone must be provided. Deploy TaiwanGardenCertificateStack first.');
     }
 
     // API subdomain

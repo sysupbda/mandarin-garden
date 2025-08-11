@@ -8,7 +8,7 @@ export interface MonitoringStackProps extends cdk.StackProps {
     notificationEmail?: string;
     domainName: string;
 }
-export declare class MandarinGardenMonitoringStack extends cdk.Stack {
+export declare class TaiwanGardenMonitoringStack extends cdk.Stack {
     readonly dashboard: cloudwatch.Dashboard;
     readonly alarmTopic: sns.Topic;
     constructor(scope: Construct, id: string, props: MonitoringStackProps);

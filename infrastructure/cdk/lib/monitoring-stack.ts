@@ -16,7 +16,7 @@ export interface MonitoringStackProps extends cdk.StackProps {
   domainName: string;
 }
 
-export class MandarinGardenMonitoringStack extends cdk.Stack {
+export class TaiwanGardenMonitoringStack extends cdk.Stack {
   public readonly dashboard: cloudwatch.Dashboard;
   public readonly alarmTopic: sns.Topic;
 
@@ -29,8 +29,8 @@ export class MandarinGardenMonitoringStack extends cdk.Stack {
     // SNS Topic for Alarms
     // ===========================================
     this.alarmTopic = new sns.Topic(this, 'AlarmTopic', {
-      topicName: 'mandarin-garden-alarms',
-      displayName: 'Mandarin Garden System Alarms',
+      topicName: 'taiwan-garden-alarms',
+      displayName: 'Taiwan Garden System Alarms',
     });
 
     if (notificationEmail) {
@@ -43,7 +43,7 @@ export class MandarinGardenMonitoringStack extends cdk.Stack {
     // CloudWatch Dashboard
     // ===========================================
     this.dashboard = new cloudwatch.Dashboard(this, 'Dashboard', {
-      dashboardName: 'mandarin-garden-dashboard',
+      dashboardName: 'taiwan-garden-dashboard',
       defaultInterval: cdk.Duration.hours(3),
     });
 
@@ -371,7 +371,7 @@ export class MandarinGardenMonitoringStack extends cdk.Stack {
     
     // High Error Rate Alarm
     const highErrorRateAlarm = new cloudwatch.Alarm(this, 'HighErrorRateAlarm', {
-      alarmName: 'mandarin-garden-high-error-rate',
+      alarmName: 'taiwan-garden-high-error-rate',
       alarmDescription: 'Alert when 5XX error rate exceeds 1%',
       metric: new cloudwatch.MathExpression({
         expression: '(m1 / m2) * 100',
@@ -405,7 +405,7 @@ export class MandarinGardenMonitoringStack extends cdk.Stack {
 
     // High Latency Alarm
     const highLatencyAlarm = new cloudwatch.Alarm(this, 'HighLatencyAlarm', {
-      alarmName: 'mandarin-garden-high-latency',
+      alarmName: 'taiwan-garden-high-latency',
       alarmDescription: 'Alert when p99 latency exceeds 2 seconds',
       metric: new cloudwatch.Metric({
         namespace: 'AWS/ApplicationELB',
@@ -426,7 +426,7 @@ export class MandarinGardenMonitoringStack extends cdk.Stack {
     // ECS Task Failure Alarms
     ecsServiceNames.forEach(serviceName => {
       const taskFailureAlarm = new cloudwatch.Alarm(this, `${serviceName}TaskFailureAlarm`, {
-        alarmName: `mandarin-garden-${serviceName}-task-failure`,
+        alarmName: `taiwan-garden-${serviceName}-task-failure`,
         alarmDescription: `Alert when ${serviceName} has no running tasks`,
         metric: new cloudwatch.Metric({
           namespace: 'AWS/ECS',
@@ -448,7 +448,7 @@ export class MandarinGardenMonitoringStack extends cdk.Stack {
 
       // High CPU Alarm
       const highCpuAlarm = new cloudwatch.Alarm(this, `${serviceName}HighCpuAlarm`, {
-        alarmName: `mandarin-garden-${serviceName}-high-cpu`,
+        alarmName: `taiwan-garden-${serviceName}-high-cpu`,
         alarmDescription: `Alert when ${serviceName} CPU exceeds 80%`,
         metric: new cloudwatch.Metric({
           namespace: 'AWS/ECS',
@@ -471,7 +471,7 @@ export class MandarinGardenMonitoringStack extends cdk.Stack {
     // DynamoDB Throttling Alarms
     dynamoTables.forEach(tableName => {
       const throttleAlarm = new cloudwatch.Alarm(this, `${tableName}ThrottleAlarm`, {
-        alarmName: `mandarin-garden-${tableName.toLowerCase()}-throttle`,
+        alarmName: `taiwan-garden-${tableName.toLowerCase()}-throttle`,
         alarmDescription: `Alert when ${tableName} experiences throttling`,
         metric: new cloudwatch.Metric({
           namespace: 'AWS/DynamoDB',

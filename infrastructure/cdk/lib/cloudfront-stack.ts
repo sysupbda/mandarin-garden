@@ -15,7 +15,7 @@ export interface CloudFrontStackProps extends cdk.StackProps {
   hostedZone: route53.IHostedZone;
 }
 
-export class MandarinGardenCloudFrontStack extends cdk.Stack {
+export class TaiwanGardenCloudFrontStack extends cdk.Stack {
   public readonly distribution: cloudfront.Distribution;
   public readonly webBucket: s3.Bucket;
   public readonly landingBucket: s3.Bucket;

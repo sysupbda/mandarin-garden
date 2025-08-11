@@ -10,7 +10,7 @@ export interface CertificateStackProps extends cdk.StackProps {
      */
     createHostedZone?: boolean;
 }
-export declare class MandarinGardenCertificateStack extends cdk.Stack {
+export declare class TaiwanGardenCertificateStack extends cdk.Stack {
     readonly certificate: acm.Certificate;
     readonly hostedZone: route53.IHostedZone;
     readonly certificateArn: string;

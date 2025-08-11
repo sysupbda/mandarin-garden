@@ -11,7 +11,7 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 
-export interface TaiwanMandarinStackProps extends cdk.StackProps {
+export interface TaiwanGardenPipelineStackProps extends cdk.StackProps {
   githubOwner: string;
   githubRepo: string;
   githubBranch?: string;
@@ -19,15 +19,15 @@ export interface TaiwanMandarinStackProps extends cdk.StackProps {
   domainName?: string;
 }
 
-export class TaiwanMandarinStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props: TaiwanMandarinStackProps) {
+export class TaiwanGardenPipelineStack extends cdk.Stack {
+  constructor(scope: Construct, id: string, props: TaiwanGardenPipelineStackProps) {
     super(scope, id, props);
 
     const { githubOwner, githubRepo, githubBranch = 'main', notificationEmail } = props;
 
     // S3 Buckets
     const artifactBucket = new s3.Bucket(this, 'ArtifactBucket', {
-      bucketName: `taiwan-mandarin-artifacts-${this.account}`,
+      bucketName: `taiwan-garden-artifacts-${this.account}`,
       versioned: true,
       encryption: s3.BucketEncryption.S3_MANAGED,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -41,7 +41,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
     });
 
     const cacheBucket = new s3.Bucket(this, 'CacheBucket', {
-      bucketName: `taiwan-mandarin-cache-${this.account}`,
+      bucketName: `taiwan-garden-cache-${this.account}`,
       lifecycleRules: [{
         id: 'delete-old-cache',
         expiration: cdk.Duration.days(7)
@@ -52,7 +52,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
 
     // Secrets Manager for sensitive credentials
     const appleCredentials = new secretsmanager.Secret(this, 'AppleCredentials', {
-      secretName: 'taiwan-mandarin/apple-credentials',
+      secretName: 'taiwan-garden/apple-credentials',
       description: 'Apple Developer certificates and provisioning profiles',
       generateSecretString: {
         secretStringTemplate: JSON.stringify({
@@ -66,7 +66,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
     });
 
     const llmApiKeys = new secretsmanager.Secret(this, 'LLMApiKeys', {
-      secretName: 'taiwan-mandarin/llm-api-keys',
+      secretName: 'taiwan-garden/llm-api-keys',
       description: 'API keys for Claude and GPT-4',
       generateSecretString: {
         secretStringTemplate: JSON.stringify({
@@ -81,7 +81,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
 
     // GitHub Token (stored in Secrets Manager)
     const githubToken = new secretsmanager.Secret(this, 'GitHubToken', {
-      secretName: 'taiwan-mandarin/github-token',
+      secretName: 'taiwan-garden/github-token',
       description: 'GitHub personal access token for private repo access'
     });
 
@@ -130,7 +130,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
 
     // CodeBuild Project for iOS builds
     const buildProject = new codebuild.Project(this, 'iOSBuildProject', {
-      projectName: 'taiwan-mandarin-ios-build',
+      projectName: 'taiwan-garden-ios-build',
       source: codebuild.Source.gitHub({
         owner: githubOwner,
         repo: githubRepo,
@@ -172,7 +172,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
       artifacts: codebuild.Artifacts.s3({
         bucket: artifactBucket,
         path: 'builds',
-        name: 'taiwan-mandarin-${CODEBUILD_BUILD_NUMBER}',
+        name: 'taiwan-garden-${CODEBUILD_BUILD_NUMBER}',
         packageZip: true,
         encryption: true
       }),
@@ -205,7 +205,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
     const buildOutput = new codepipeline.Artifact();
 
     const pipeline = new codepipeline.Pipeline(this, 'Pipeline', {
-      pipelineName: 'taiwan-mandarin-pipeline',
+      pipelineName: 'taiwan-garden-pipeline',
       artifactBucket: artifactBucket,
       stages: [
         {
@@ -249,7 +249,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
     // SNS Topic for notifications
     if (notificationEmail) {
       const notificationTopic = new sns.Topic(this, 'NotificationTopic', {
-        topicName: 'taiwan-mandarin-build-notifications'
+        topicName: 'taiwan-garden-build-notifications'
       });
 
       notificationTopic.addSubscription(
@@ -278,7 +278,7 @@ export class TaiwanMandarinStack extends cdk.Stack {
 
     // CloudWatch Dashboard
     const dashboard = new cloudwatch.Dashboard(this, 'CICDDashboard', {
-      dashboardName: 'taiwan-mandarin-cicd',
+      dashboardName: 'taiwan-garden-cicd',
       widgets: [
         [
           new cloudwatch.GraphWidget({

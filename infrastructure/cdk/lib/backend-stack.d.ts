@@ -11,7 +11,7 @@ export interface BackendStackProps extends cdk.StackProps {
     hostedZone?: route53.IHostedZone;
     notificationEmail?: string;
 }
-export declare class MandarinGardenBackendStack extends cdk.Stack {
+export declare class TaiwanGardenBackendStack extends cdk.Stack {
     readonly alb: elbv2.ApplicationLoadBalancer;
     readonly cluster: ecs.Cluster;
     readonly userPool: cognito.UserPool;

@@ -9,7 +9,7 @@ export interface CloudFrontStackProps extends cdk.StackProps {
     certificate: acm.ICertificate;
     hostedZone: route53.IHostedZone;
 }
-export declare class MandarinGardenCloudFrontStack extends cdk.Stack {
+export declare class TaiwanGardenCloudFrontStack extends cdk.Stack {
     readonly distribution: cloudfront.Distribution;
     readonly webBucket: s3.Bucket;
     readonly landingBucket: s3.Bucket;
